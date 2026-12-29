@@ -118,7 +118,10 @@ export function BulkDeleteDialog({ open, onOpenChange }: BulkDeleteDialogProps) 
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-lg" data-testid="bulk-delete-dialog">
+      <DialogContent
+        className="max-h-[85vh] max-w-lg overflow-y-auto"
+        data-testid="bulk-delete-dialog"
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-red-700 dark:text-red-400">
             <AlertTriangle className="size-4" />
@@ -194,17 +197,19 @@ export function BulkDeleteDialog({ open, onOpenChange }: BulkDeleteDialogProps) 
               </div>
 
               {dryRun.data.per_node_counts &&
-              Object.keys(dryRun.data.per_node_counts).length > 0 ? (
+              Object.values(dryRun.data.per_node_counts).some((c) => c > 0) ? (
                 <div className="space-y-1" data-testid="bulk-per-node-counts">
                   <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                     Per-Node Breakdown
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {Object.entries(dryRun.data.per_node_counts).map(([node, count]) => (
-                      <Badge key={node} variant="purple" className="font-mono text-[10px]">
-                        {node}: {formatNumber(count)}
-                      </Badge>
-                    ))}
+                  <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
+                    {Object.entries(dryRun.data.per_node_counts)
+                      .filter(([, count]) => count > 0)
+                      .map(([node, count]) => (
+                        <Badge key={node} variant="purple" className="font-mono text-[10px]">
+                          {node}: {formatNumber(count)}
+                        </Badge>
+                      ))}
                   </div>
                 </div>
               ) : null}

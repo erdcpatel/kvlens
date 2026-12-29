@@ -36,7 +36,11 @@ export function BulkDeleteDialog({ open, onOpenChange }: BulkDeleteDialogProps) 
   const [pattern, setPattern] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [simulating, setSimulating] = useState(false);
-  const [dryRun, setDryRun] = useState<BulkDeleteDryRunResponse | null>(null);
+  const [dryRun, setDryRun] = useState<{
+    pattern: string;
+    typeFilter: string;
+    data: BulkDeleteDryRunResponse;
+  } | null>(null);
   const [confirmCount, setConfirmCount] = useState('');
   const [confirmEnv, setConfirmEnv] = useState('');
   const [executing, setExecuting] = useState(false);
@@ -51,19 +55,21 @@ export function BulkDeleteDialog({ open, onOpenChange }: BulkDeleteDialogProps) 
   };
 
   const handleDryRun = async () => {
-    if (!activeConnectionId || !pattern.trim()) return;
+    const targetPattern = pattern.trim();
+    const targetType = typeFilter;
+    if (!activeConnectionId || !targetPattern) return;
     setSimulating(true);
     setDryRun(null);
     try {
       const res = await apiClient.post<BulkDeleteDryRunResponse>(
         '/api/keys/bulk-delete/dry-run',
         {
-          pattern: pattern.trim(),
-          type_filter: typeFilter || undefined,
+          pattern: targetPattern,
+          type_filter: targetType || undefined,
         },
         { connId: activeConnectionId, dropIfStale: true },
       );
-      setDryRun(res);
+      setDryRun({ pattern: targetPattern, typeFilter: targetType, data: res });
     } catch (err) {
       toast.error(err instanceof ApiError ? err.detail : 'Dry-run failed');
     } finally {
@@ -78,9 +84,9 @@ export function BulkDeleteDialog({ open, onOpenChange }: BulkDeleteDialogProps) 
       const res = await apiClient.post<BulkDeleteExecuteResponse>(
         '/api/keys/bulk-delete',
         {
-          pattern: pattern.trim(),
-          type_filter: typeFilter || undefined,
-          expected_count: dryRun.matched_count,
+          pattern: dryRun.pattern,
+          type_filter: dryRun.typeFilter || undefined,
+          expected_count: dryRun.data.matched_count,
           confirmed_count: Number(confirmCount),
           confirmed_env: requiresTypedConfirm ? confirmEnv.trim() : undefined,
         },
@@ -98,8 +104,8 @@ export function BulkDeleteDialog({ open, onOpenChange }: BulkDeleteDialogProps) 
 
   const canExecute =
     dryRun !== null &&
-    dryRun.matched_count > 0 &&
-    Number(confirmCount) === dryRun.matched_count &&
+    dryRun.data.matched_count > 0 &&
+    Number(confirmCount) === dryRun.data.matched_count &&
     (!requiresTypedConfirm || confirmEnv.trim().toUpperCase() === env);
 
   return (
@@ -171,15 +177,17 @@ export function BulkDeleteDialog({ open, onOpenChange }: BulkDeleteDialogProps) 
           {dryRun ? (
             <div className="space-y-3 rounded-md border border-border bg-muted/40 p-3 text-xs">
               <div className="flex items-center justify-between">
-                <span className="font-medium text-foreground">Matched Keys:</span>
-                <Badge variant={dryRun.matched_count > 0 ? 'destructive' : 'outline'}>
-                  {formatNumber(dryRun.matched_count)}
+                <span className="font-medium text-foreground">
+                  Matched Keys for <code className="font-mono">{dryRun.pattern}</code>:
+                </span>
+                <Badge variant={dryRun.data.matched_count > 0 ? 'destructive' : 'outline'}>
+                  {formatNumber(dryRun.data.matched_count)}
                 </Badge>
               </div>
 
-              {dryRun.sample_keys && dryRun.sample_keys.length > 0 ? (
+              {dryRun.data.sample_keys && dryRun.data.sample_keys.length > 0 ? (
                 <div className="flex flex-wrap gap-1">
-                  {dryRun.sample_keys.slice(0, 8).map((k) => (
+                  {dryRun.data.sample_keys.slice(0, 8).map((k) => (
                     <code
                       key={k}
                       className="rounded bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
@@ -190,18 +198,19 @@ export function BulkDeleteDialog({ open, onOpenChange }: BulkDeleteDialogProps) 
                 </div>
               ) : null}
 
-              {dryRun.matched_count > 0 ? (
+              {dryRun.data.matched_count > 0 ? (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <div className="space-y-1">
                     <Label htmlFor="bulk-confirm-count">
-                      Type <strong className="font-mono">{dryRun.matched_count}</strong> to confirm
+                      Type <strong className="font-mono">{dryRun.data.matched_count}</strong> to
+                      confirm
                     </Label>
                     <Input
                       id="bulk-confirm-count"
                       type="number"
                       value={confirmCount}
                       onChange={(e) => setConfirmCount(e.target.value)}
-                      placeholder={String(dryRun.matched_count)}
+                      placeholder={String(dryRun.data.matched_count)}
                     />
                   </div>
                   {requiresTypedConfirm ? (

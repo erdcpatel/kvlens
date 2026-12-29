@@ -1,5 +1,5 @@
 import { Download, Loader2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,6 +30,12 @@ export function ExportKeysDialog({ open, onOpenChange }: ExportKeysDialogProps) 
   const [pattern, setPattern] = useState(currentPattern || '*');
   const [format, setFormat] = useState<'csv' | 'txt'>('csv');
   const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setPattern(currentPattern || '*');
+    }
+  }, [open, currentPattern]);
 
   const handleExport = async () => {
     if (!activeConnectionId) return;

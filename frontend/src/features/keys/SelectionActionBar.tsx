@@ -39,20 +39,29 @@ export function SelectionActionBar() {
 
   const selectedArray = Array.from(selectedKeys);
 
+  const CHUNK_SIZE = 500;
+
   const handleBatchTtl = async (seconds: number) => {
     if (!activeConnectionId) return;
     setTtlBusy(true);
     try {
-      const res = await apiClient.post<BatchTTLResponse>(
-        '/api/keys/batch/ttl',
-        { keys: selectedArray, seconds },
-        { connId: activeConnectionId, dropIfStale: true },
-      );
-      updateKeysTtlSurgically(selectedArray, seconds);
+      let totalUpdated = 0;
+      const updatedKeys: string[] = [];
+      for (let i = 0; i < selectedArray.length; i += CHUNK_SIZE) {
+        const chunk = selectedArray.slice(i, i + CHUNK_SIZE);
+        const res = await apiClient.post<BatchTTLResponse>(
+          '/api/keys/batch/ttl',
+          { keys: chunk, seconds },
+          { connId: activeConnectionId, dropIfStale: true },
+        );
+        totalUpdated += res.updated;
+        updatedKeys.push(...chunk);
+      }
+      updateKeysTtlSurgically(updatedKeys, seconds);
       toast.success(
         seconds === -1
-          ? `Persisted ${formatNumber(res.updated)} keys`
-          : `Updated TTL to ${seconds}s on ${formatNumber(res.updated)} keys`,
+          ? `Persisted ${formatNumber(totalUpdated)} keys`
+          : `Updated TTL to ${seconds}s on ${formatNumber(totalUpdated)} keys`,
       );
       setTtlOpen(false);
     } catch (err) {
@@ -66,16 +75,23 @@ export function SelectionActionBar() {
     if (!activeConnectionId) return;
     setUnlinkBusy(true);
     try {
-      const res = await apiClient.post<BatchUnlinkResponse>(
-        '/api/keys/batch/unlink',
-        {
-          keys: selectedArray,
-          confirmed_env: requiresTypedConfirm ? confirmEnvInput.trim() : undefined,
-        },
-        { connId: activeConnectionId, dropIfStale: true },
-      );
-      removeKeysSurgically(selectedArray);
-      toast.success(`Unlinked ${formatNumber(res.unlinked_count)} keys`);
+      let totalUnlinked = 0;
+      const unlinkedKeys: string[] = [];
+      for (let i = 0; i < selectedArray.length; i += CHUNK_SIZE) {
+        const chunk = selectedArray.slice(i, i + CHUNK_SIZE);
+        const res = await apiClient.post<BatchUnlinkResponse>(
+          '/api/keys/batch/unlink',
+          {
+            keys: chunk,
+            confirmed_env: requiresTypedConfirm ? confirmEnvInput.trim() : undefined,
+          },
+          { connId: activeConnectionId, dropIfStale: true },
+        );
+        totalUnlinked += res.unlinked_count;
+        unlinkedKeys.push(...chunk);
+      }
+      removeKeysSurgically(unlinkedKeys);
+      toast.success(`Unlinked ${formatNumber(totalUnlinked)} keys`);
       setUnlinkOpen(false);
       setConfirmEnvInput('');
     } catch (err) {

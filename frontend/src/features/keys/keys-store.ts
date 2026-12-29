@@ -314,6 +314,7 @@ export const useKeysStore = create<KeysState>()(
       set((s) => ({
         sortBy: field,
         sortDir: s.sortBy === field && s.sortDir === 'asc' ? 'desc' : 'asc',
+        lastSelectedIndex: null,
       })),
 
     addDelimiter: (d) => {
@@ -405,7 +406,7 @@ export const useKeysStore = create<KeysState>()(
       const connId = useConnectionStore.getState().activeConnectionId;
       if (!connId) return false;
       try {
-        await apiClient.delete(`/api/keys/${encodeURIComponent(keyName)}`, {
+        await apiClient.delete(`/api/keys/${encodeURIComponent(keyName)}?confirmed=true`, {
           connId,
           dropIfStale: true,
         });

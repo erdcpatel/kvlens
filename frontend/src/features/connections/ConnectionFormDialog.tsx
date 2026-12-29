@@ -218,7 +218,16 @@ export function ConnectionFormDialog() {
           diff.sentinel_master = vals.sentinel_master || null;
         }
         if (vals.use_tls !== Boolean(editConn.use_tls)) diff.use_tls = vals.use_tls;
-        if (vals.read_only !== Boolean(editConn.read_only)) diff.read_only = vals.read_only;
+        if (vals.read_only !== Boolean(editConn.read_only) || diff.env !== undefined) {
+          diff.read_only = vals.read_only;
+        }
+        if (
+          diff.conn_type !== undefined ||
+          diff.cluster_nodes !== undefined ||
+          diff.sentinel_master !== undefined
+        ) {
+          diff.host = vals.host;
+        }
 
         if (Object.keys(diff).length === 0) {
           closeDialog();

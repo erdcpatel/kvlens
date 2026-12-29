@@ -167,7 +167,7 @@ async def delete_connection_by_id(conn_id: str):
     if is_active:
         # Never auto-dial an offline/disconnected fallback connection on delete;
         # disconnect_connection already switches to an already-connected client if one exists.
-        if not redis_manager.get_connected_ids():
+        if not redis_manager.connected_ids:
             await redis_manager.close()
 
     return {"success": True, "message": "Connection deleted"}

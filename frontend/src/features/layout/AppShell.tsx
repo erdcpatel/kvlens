@@ -42,7 +42,6 @@ export function AppShell() {
   const syncFromHash = useUiStore((s) => s.syncFromHash);
 
   const initConnections = useConnectionStore((s) => s.init);
-  const fetchStatus = useConnectionStore((s) => s.fetchStatus);
   const activeConnectionId = useConnectionStore((s) => s.activeConnectionId);
 
   // Initial connections load
@@ -50,14 +49,26 @@ export function AppShell() {
     void initConnections();
   }, [initConnections]);
 
-  // 15s background health heartbeat for /api/status
+  // 15s background health heartbeat: verify connection is still open before polling /api/status
+  // so we never reopen a connection that another tab explicitly disconnected.
   useEffect(() => {
     if (!activeConnectionId) return;
     const timer = window.setInterval(() => {
-      void fetchStatus();
+      void (async () => {
+        const store = useConnectionStore.getState();
+        await store.fetchConnections();
+        const latest = useConnectionStore
+          .getState()
+          .connections.find((c) => c.id === activeConnectionId);
+        if (latest?.is_connected) {
+          await useConnectionStore.getState().fetchStatus();
+        } else if (useConnectionStore.getState().activeConnectionId === activeConnectionId) {
+          useConnectionStore.setState({ status: null });
+        }
+      })();
     }, 15_000);
     return () => window.clearInterval(timer);
-  }, [activeConnectionId, fetchStatus]);
+  }, [activeConnectionId]);
 
   // URL hash sync
   useEffect(() => {

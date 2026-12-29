@@ -1,5 +1,5 @@
 import { Clock, Download, Loader2, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -33,6 +33,14 @@ export function SelectionActionBar() {
   const [unlinkOpen, setUnlinkOpen] = useState(false);
   const [confirmEnvInput, setConfirmEnvInput] = useState('');
   const [unlinkBusy, setUnlinkBusy] = useState(false);
+
+  // Reset open confirmation dialogs & typed env confirmation on cluster switch
+  useEffect(() => {
+    void activeConnectionId;
+    setTtlOpen(false);
+    setUnlinkOpen(false);
+    setConfirmEnvInput('');
+  }, [activeConnectionId]);
 
   const count = selectedKeys.size;
   if (count === 0) return null;

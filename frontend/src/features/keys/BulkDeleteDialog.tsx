@@ -14,7 +14,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { usePermissions } from '@/hooks/usePermissions';
-import { ApiError, apiClient } from '@/lib/api-client';
+import { ApiError, apiClient, isAbortOrStaleError } from '@/lib/api-client';
 import { formatNumber } from '@/lib/format';
 import { useConnectionStore } from '@/stores/connection-store';
 import {
@@ -45,13 +45,14 @@ export function BulkDeleteDialog({ open, onOpenChange }: BulkDeleteDialogProps) 
   const [confirmEnv, setConfirmEnv] = useState('');
   const [executing, setExecuting] = useState(false);
 
-  // Reset dry-run & confirmation state if the active connection switches
+  // Reset dry-run & confirmation state (and close) if the active connection switches
   useEffect(() => {
     void activeConnectionId;
     setDryRun(null);
     setConfirmCount('');
     setConfirmEnv('');
-  }, [activeConnectionId]);
+    onOpenChange(false);
+  }, [activeConnectionId, onOpenChange]);
 
   const handleClose = (nextOpen: boolean) => {
     if (!nextOpen) {
@@ -79,7 +80,9 @@ export function BulkDeleteDialog({ open, onOpenChange }: BulkDeleteDialogProps) 
       );
       setDryRun({ pattern: targetPattern, typeFilter: targetType, data: res });
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : 'Dry-run failed');
+      if (!isAbortOrStaleError(err)) {
+        toast.error(err instanceof ApiError ? err.detail : 'Dry-run failed');
+      }
     } finally {
       setSimulating(false);
     }
@@ -104,7 +107,9 @@ export function BulkDeleteDialog({ open, onOpenChange }: BulkDeleteDialogProps) 
       handleClose(false);
       void resetAndScan();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : 'Bulk delete failed');
+      if (!isAbortOrStaleError(err)) {
+        toast.error(err instanceof ApiError ? err.detail : 'Bulk delete failed');
+      }
     } finally {
       setExecuting(false);
     }

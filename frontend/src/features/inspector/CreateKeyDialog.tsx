@@ -1,5 +1,5 @@
 import { Braces, Loader2, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -42,6 +42,17 @@ export function CreateKeyDialog() {
     { member: '', score: '0' },
   ]);
   const [saving, setSaving] = useState(false);
+  const prevConnRef = useRef<string | null>(activeConnectionId);
+
+  // Close dialog cleanly if active connection switches while open
+  useEffect(() => {
+    if (prevConnRef.current !== activeConnectionId) {
+      prevConnRef.current = activeConnectionId;
+      if (open) {
+        closeKeyCreate();
+      }
+    }
+  }, [activeConnectionId, open, closeKeyCreate]);
 
   useEffect(() => {
     if (!open) return;

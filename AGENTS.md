@@ -188,14 +188,22 @@ Every AI agent and human engineer **MUST** review and complete this checklist be
 ```markdown
 ### Pre-Commit & Pre-Push Checklist
 - [ ] 1. Frontend Quality & Build: Run `cd frontend && npm run typecheck && npm run lint && npm test && npm run build` (0 TypeScript/Biome errors, all Vitest suites passing, Vite bundle written to `frontend/dist/`).
-- [ ] 2. Backend Automated Tests: Run `pytest -q` from repo root (135+ tests passing).
-- [ ] 3. Playwright E2E Tests: Run `cd frontend && npm run test:e2e` against live Redis (all 5 E2E suites passing).
-- [ ] 4. Packaging Check (on build/config changes): Run `python -m build` and verify `app/dist/index.html` is bundled inside the wheel.
-- [ ] 5. Documentation & Skills Synchronization:
+- [ ] 2. Backend Automated Tests: Run `pytest -q` from repo root (136+ tests passing).
+- [ ] 3. Playwright E2E Tests: Run `cd frontend && npm run test:e2e` against live Redis (all 6 E2E suites passing; run with unique suffixes + `try/finally` cleanup so local `connections.db` stays clean).
+- [ ] 4. Dual-Theme & Root-Cause QA:
+      - [ ] Keep `@custom-variant dark (&:where(.dark, .dark *));` in `frontend/src/index.css` so Tailwind v4 `dark:*` tracks `.dark`, not OS `prefers-color-scheme`.
+      - [ ] Zero unpaired `text-*-200/300/400` utilities (always pair with light-mode `text-*-700/800`).
+      - [ ] Verify Light mode under forced OS `colorScheme: 'dark'` when touching theme/contrast styles.
+      - [ ] When fixing a bug pattern, grep the whole repo for sibling occurrences before closing out.
+- [ ] 5. Adversarial Lifecycle Checks (for modal/connection changes):
+      - [ ] Confirm deleting an active connection never auto-dials an offline peer.
+      - [ ] Confirm open dialogs (`BulkDeleteDialog`, `CreateKeyDialog`, `SelectionActionBar`, `KeyInspectorSheet`) reset/close cleanly on `activeConnectionId` switch and ignore abort/stale errors.
+- [ ] 6. Packaging Check (on build/config changes): Run `python -m build` and verify `app/dist/index.html` is bundled inside the wheel.
+- [ ] 7. Documentation & Skills Synchronization:
       - [ ] `AGENTS.md` updated with new rules, architectural conventions, or flags.
       - [ ] `.agents/skills/redis-insight-dev/SKILL.md` updated with new runbooks, module APIs, or testing recipes.
       - [ ] `docs/ARCHITECTURE_RECORDS.md` / `docs/UI_UX_GUIDELINES.md` / `README.md` updated when applicable.
-- [ ] 6. Git Branch Protection:
+- [ ] 8. Git Branch Protection:
       - [ ] Verify active branch is NOT `main` (`git branch --show-current`).
       - [ ] Direct pushes to `main` are strictly forbidden.
       - [ ] Push to feature branch (`git push -u origin <branch-name>`) and open PR.

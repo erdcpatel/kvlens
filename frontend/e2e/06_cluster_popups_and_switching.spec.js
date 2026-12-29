@@ -6,11 +6,25 @@ const API = 'http://127.0.0.1:8001';
 function isPortOpen(port, host = '127.0.0.1') {
   return new Promise((resolve) => {
     const socket = net.createConnection({ port, host, timeout: 600 });
+    let buf = '';
     socket.on('connect', () => {
-      socket.destroy();
-      resolve(true);
+      // Send a RESP PING so non-Redis listeners (e.g. macOS AirPlay on :7000) skip cleanly.
+      socket.write('*1\r\n$4\r\nPING\r\n');
     });
-    socket.on('error', () => resolve(false));
+    socket.on('data', (chunk) => {
+      buf += chunk.toString('utf8');
+      if (buf.includes('+PONG')) {
+        socket.destroy();
+        resolve(true);
+      } else {
+        socket.destroy();
+        resolve(false);
+      }
+    });
+    socket.on('error', () => {
+      socket.destroy();
+      resolve(false);
+    });
     socket.on('timeout', () => {
       socket.destroy();
       resolve(false);

@@ -106,6 +106,7 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
   }, [activeDetailKey, activeConnectionId]);
 
   useEffect(() => {
+    setConfirmDeleteOpen(false);
     if (activeDetailKey) {
       void loadDetail();
     } else {

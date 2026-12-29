@@ -103,6 +103,11 @@ export const state = {
   pendingDeleteKey: null,
   pendingDeleteCallback: null,
 
+  // Multi-Select & Saved Filter Presets
+  selectedKeys: new Set(),
+  lastSelectedKey: null,
+  savedFilterPresets: [],
+
   // Connections & Topology
   selectedConnectionId: (() => {
     const raw = localStorage.getItem("redis_insight_selected_conn_id");

@@ -64,10 +64,19 @@ import {
 import {
   resetAndScan,
   removeKeySurgically,
+  addKeySurgically,
+  loadSavedFilterPresets,
+  updateMultiSelectBar,
   setupKeysEventListeners,
   updateScanUI,
   loadDelimitersForActiveConnection
 } from "./modules/keys.js";
+import {
+  initKeyCreateDrawer,
+  openCreateKeyDrawer,
+  openDuplicateKeyDrawer,
+  registerOnKeyCreated
+} from "./modules/key-create.js";
 
 // Global test and diagnostic access
 if (typeof window !== "undefined") {
@@ -113,11 +122,16 @@ registerActionsResetAndScan(resetAndScan);
 registerInspectorDeleteKey(triggerDeleteConfirmation);
 registerInspectorKeyDeleted(removeKeySurgically);
 registerMemoryKeyHandlers(openKeyDetail, triggerDeleteConfirmation, refreshStatus);
+registerOnKeyCreated(addKeySurgically);
 registerClientsRefresh(refreshStatus);
 registerTopologyClusterConnect(connectCluster);
 
 // Centralized cluster-switched lifecycle handler: resets diagnostic state without firing auto-commands
 registerClusterSwitchedCallback((conn) => {
+  if (state.selectedKeys) state.selectedKeys.clear();
+  state.lastSelectedKey = null;
+  updateMultiSelectBar();
+  loadSavedFilterPresets();
   resetMemoryState(conn);
   resetBenchmarkState(conn);
   resetSlowlogState(conn);
@@ -336,6 +350,21 @@ function renderAppShell() {
                 </div>
               </div>
 
+              <!-- Saved Filter Views Bar -->
+              <div class="saved-filter-bar" id="savedFilterBar">
+                <span class="saved-filter-label">
+                  <i data-lucide="bookmark" style="width: 11px; height: 11px;"></i>
+                  Views:
+                </span>
+                <div class="saved-filter-chips" id="savedFilterChipsList">
+                  <span class="saved-filter-empty">No saved views yet</span>
+                </div>
+                <button type="button" class="saved-filter-save-btn" id="btnSaveCurrentFilter" title="Pin current pattern, type & TTL filters as a 1-click chip">
+                  <i data-lucide="plus" style="width: 11px; height: 11px;"></i>
+                  Save View
+                </button>
+              </div>
+
               <!-- Browser Memory Safety Ceiling Guard Banner (Conditional) -->
               <div id="memoryLimitBanner" class="memory-limit-banner" style="display: none;"></div>
 
@@ -399,6 +428,11 @@ function renderAppShell() {
                   <button type="button" class="btn btn-secondary btn-toolbar-action" id="btnOpenNamespaceModal" title="Analyze namespace distribution & key hygiene on loaded keys (0 Redis calls)">
                     <i data-lucide="pie-chart" style="width: 12px; height: 12px; color: #a78bfa;"></i>
                     <span>Namespaces</span>
+                  </button>
+
+                  <button type="button" class="btn btn-primary btn-toolbar-action" id="btnOpenCreateKeyModal" title="Create a new Redis key (String, Hash, List, Set, ZSet)">
+                    <i data-lucide="plus" style="width: 12px; height: 12px;"></i>
+                    <span>New Key</span>
                   </button>
 
                   <button type="button" class="btn btn-secondary btn-toolbar-action" id="btnOpenExportModal" title="Export matched key names (CSV/TXT)">
@@ -1118,6 +1152,91 @@ function renderAppShell() {
       </div>
     </div>
 
+    <!-- Create / Duplicate Key Slide-Over Drawer -->
+    <div class="modal-backdrop" id="keyCreateModal" role="dialog" aria-modal="true" aria-labelledby="keyCreateTitle">
+      <div class="detail-modal-card" style="max-width: 560px;">
+        <div class="modal-header">
+          <div style="display: flex; align-items: center; gap: 0.6rem;">
+            <i data-lucide="plus" style="color: var(--accent-primary); flex-shrink: 0;"></i>
+            <span class="modal-title" id="keyCreateTitle">New Key</span>
+          </div>
+          <button type="button" class="btn-icon" id="btnCloseCreateKeyModal">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <div class="detail-body-content kc-body">
+          <div id="kcErrorBanner" class="kc-error-banner" style="display: none;"></div>
+
+          <div class="kc-field-group">
+            <label for="kcKeyName">Key Name</label>
+            <input type="text" id="kcKeyName" class="kc-input" placeholder="e.g. session:user:1001" autocomplete="off">
+          </div>
+
+          <div class="kc-field-group">
+            <label>Data Type</label>
+            <div class="kc-type-tabs">
+              <button type="button" class="kc-type-tab active" data-kctype="string">String</button>
+              <button type="button" class="kc-type-tab" data-kctype="hash">Hash</button>
+              <button type="button" class="kc-type-tab" data-kctype="list">List</button>
+              <button type="button" class="kc-type-tab" data-kctype="set">Set</button>
+              <button type="button" class="kc-type-tab" data-kctype="zset">ZSet</button>
+            </div>
+          </div>
+
+          <div id="keyCreateFieldsContainer"></div>
+
+          <div class="kc-field-group">
+            <label for="kcTtlInput">Expiration (TTL)</label>
+            <div class="kc-ttl-row">
+              <div class="kc-ttl-pills">
+                <button type="button" class="kc-ttl-pill active" data-ttl="-1">No TTL</button>
+                <button type="button" class="kc-ttl-pill" data-ttl="300">5m</button>
+                <button type="button" class="kc-ttl-pill" data-ttl="3600">1h</button>
+                <button type="button" class="kc-ttl-pill" data-ttl="86400">24h</button>
+              </div>
+              <input type="number" id="kcTtlInput" class="kc-input kc-ttl-input" placeholder="Seconds" min="1">
+            </div>
+          </div>
+
+          <label class="kc-overwrite-label">
+            <input type="checkbox" id="kcOverwrite">
+            <span>Overwrite if key already exists</span>
+          </label>
+        </div>
+
+        <div class="kc-footer">
+          <button type="button" class="btn btn-secondary" id="btnCancelCreateKey">Cancel</button>
+          <button type="button" class="btn btn-primary" id="btnSubmitCreateKey">
+            <i data-lucide="save" style="width: 13px; height: 13px;"></i>
+            <span>Save Key</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Multi-Select Bulk Action Bar -->
+    <div id="multiSelectActionBar" class="multi-select-action-bar" style="display: none;">
+      <span class="multi-select-count" id="multiSelectCountText">0 keys selected</span>
+      <div class="multi-select-actions">
+        <button type="button" class="btn btn-secondary btn-multi-action" id="btnMultiSetTtl">
+          <i data-lucide="clock" style="width: 12px; height: 12px;"></i>
+          <span>Set TTL</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-multi-action" id="btnMultiExportCsv">
+          <i data-lucide="download" style="width: 12px; height: 12px;"></i>
+          <span>Export CSV</span>
+        </button>
+        <button type="button" class="btn btn-danger btn-multi-action" id="btnMultiUnlink">
+          <i data-lucide="trash-2" style="width: 12px; height: 12px;"></i>
+          <span>Unlink Selected</span>
+        </button>
+        <button type="button" class="btn-icon" id="btnMultiClear" title="Clear selection">
+          <i data-lucide="x" style="width: 14px; height: 14px;"></i>
+        </button>
+      </div>
+    </div>
+
     <!-- Phase 2: Key Inspector Detail Modal (Dialog) -->
     <div class="modal-backdrop" id="keyDetailModal" role="dialog" aria-modal="true" aria-labelledby="detailKeyTitle">
       <div class="detail-modal-card">
@@ -1130,6 +1249,10 @@ function renderAppShell() {
             </button>
           </div>
           <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <button type="button" class="btn btn-secondary" id="btnDuplicateKeyFromDetail" title="Clone this key into a new key" style="padding: 0.35rem 0.65rem; font-size: 0.75rem;">
+              <i data-lucide="copy-plus" style="width: 13px; height: 13px;"></i>
+              Duplicate
+            </button>
             <button type="button" class="btn btn-secondary" id="btnDownloadKeyValue" title="Download the full value of this key" style="padding: 0.35rem 0.65rem; font-size: 0.75rem;">
               <i data-lucide="download" style="width: 13px; height: 13px;"></i>
               Download Value
@@ -1169,7 +1292,9 @@ function renderAppShell() {
 
           <div class="key-delete-target-badge" id="deleteKeyTargetName">key:name</div>
 
-          <div style="margin-top: 0.25rem;">
+          <div id="deleteKeyEnvHint" class="delete-key-env-hint" style="display: none;"></div>
+
+          <div id="deleteKeyConfirmTypedWrap" style="margin-top: 0.25rem;">
             <label style="font-size: 0.75rem; text-transform: uppercase; font-weight: 600; color: var(--text-muted); letter-spacing: 0.05em;">
               Type <span style="color: var(--accent-danger); font-family: var(--font-mono);">CONFIRM</span> to enable deletion:
             </label>
@@ -1655,7 +1780,11 @@ export async function refreshStatus() {
       const masterStats = (s.node_stats || []).filter(n => n.role === "master");
       state.lastStatus = s;
       loadDelimitersForActiveConnection(s.connection_id || activeConn?.id);
+      loadSavedFilterPresets();
       updateBulkDeleteToolbarVisibility();
+      const btnCreateKeyTop = document.getElementById("btnOpenCreateKeyModal");
+      if (btnCreateKeyTop) btnCreateKeyTop.style.display = s.read_only ? "none" : "";
+      updateMultiSelectBar();
       updateAllPaneClusterContexts(activeConn);
 
       if (connContainer) {
@@ -1886,9 +2015,15 @@ async function startApp() {
   setupTopologyEventListeners();
   setupClientsEventListeners();
   initPubSubModule();
+  initKeyCreateDrawer();
   setupInspectorEventListeners();
   setupActionsEventListeners();
   setupGlobalEventListeners();
+
+  document.getElementById("btnOpenCreateKeyModal")?.addEventListener("click", () => openCreateKeyDrawer());
+  document.getElementById("btnDuplicateKeyFromDetail")?.addEventListener("click", () => {
+    if (state.activeDetailData) openDuplicateKeyDrawer(state.activeDetailData);
+  });
 
   // Load initial data
   await loadConnections();

@@ -45,6 +45,10 @@ export async function openKeyDetail(keyName) {
   if (btnDeleteDetail) {
     btnDeleteDetail.style.display = state.lastStatus?.read_only ? "none" : "";
   }
+  const btnDupDetail = document.getElementById("btnDuplicateKeyFromDetail");
+  if (btnDupDetail) {
+    btnDupDetail.style.display = state.lastStatus?.read_only ? "none" : "";
+  }
 
   if (titleEl) {
     titleEl.textContent = keyName;

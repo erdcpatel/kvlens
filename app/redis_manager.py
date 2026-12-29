@@ -1519,6 +1519,128 @@ class RedisManager:
         else:
             return bool(await client.expire(key_name, seconds))
 
+    async def create_key(
+        self,
+        key_name: str,
+        key_type: str,
+        value: Optional[str] = None,
+        fields: Optional[List[Dict[str, str]]] = None,
+        items: Optional[List[str]] = None,
+        members: Optional[List[Dict[str, Any]]] = None,
+        ttl: int = -1,
+        overwrite: bool = False,
+        conn_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Create a new Redis key (string, hash, list, set, zset) safely without overwriting unless requested."""
+        client = await self.get_client(conn_id)
+        k_type = (key_type or "string").strip().lower()
+        if k_type not in {"string", "hash", "list", "set", "zset"}:
+            raise ValueError(f"Unsupported key type '{key_type}'. Must be one of: string, hash, list, set, zset.")
+
+        exists = await client.exists(key_name)
+        if exists and not overwrite:
+            raise FileExistsError(f"Key '{key_name}' already exists.")
+
+        if overwrite and exists:
+            # Remove existing key non-blockingly so changing types never raises WRONGTYPE
+            await client.unlink(key_name)
+
+        if k_type == "string":
+            str_val = "" if value is None else value
+            if ttl and ttl > 0:
+                await client.set(key_name, str_val, ex=ttl)
+            else:
+                await client.set(key_name, str_val)
+        elif k_type == "hash":
+            if not fields:
+                raise ValueError("Hash key requires at least one field/value pair.")
+            mapping = {f["field"]: f.get("value", "") for f in fields if f.get("field")}
+            if not mapping:
+                raise ValueError("Hash key requires at least one non-empty field name.")
+            await client.hset(key_name, mapping=mapping)
+            if ttl and ttl > 0:
+                await client.expire(key_name, ttl)
+        elif k_type == "list":
+            clean_items = [i for i in (items or []) if i is not None]
+            if not clean_items:
+                raise ValueError("List key requires at least one item.")
+            await client.rpush(key_name, *clean_items)
+            if ttl and ttl > 0:
+                await client.expire(key_name, ttl)
+        elif k_type == "set":
+            clean_items = [i for i in (items or []) if i is not None and i != ""]
+            if not clean_items:
+                raise ValueError("Set key requires at least one non-empty member.")
+            await client.sadd(key_name, *clean_items)
+            if ttl and ttl > 0:
+                await client.expire(key_name, ttl)
+        elif k_type == "zset":
+            if not members:
+                raise ValueError("Sorted set key requires at least one member/score pair.")
+            mapping = {m["member"]: float(m.get("score", 0.0)) for m in members if m.get("member")}
+            if not mapping:
+                raise ValueError("Sorted set key requires at least one non-empty member.")
+            await client.zadd(key_name, mapping)
+            if ttl and ttl > 0:
+                await client.expire(key_name, ttl)
+
+        effective_ttl = ttl if (ttl and ttl > 0) else -1
+        return {"success": True, "key": key_name, "type": k_type, "ttl": effective_ttl}
+
+    async def batch_update_ttl(
+        self,
+        keys: List[str],
+        seconds: int,
+        conn_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Update or remove TTL across a list of explicit keys with bounded concurrency."""
+        client = await self.get_client(conn_id)
+        sem = asyncio.Semaphore(25)
+        updated = 0
+        failed = 0
+
+        async def _apply(k: str):
+            nonlocal updated, failed
+            async with sem:
+                try:
+                    if seconds < 0:
+                        ok = bool(await client.persist(k))
+                    else:
+                        ok = bool(await client.expire(k, seconds))
+                    if ok:
+                        updated += 1
+                    else:
+                        failed += 1
+                except Exception:
+                    failed += 1
+
+        await asyncio.gather(*[_apply(k) for k in keys])
+        return {"success": True, "updated": updated, "failed": failed, "seconds": seconds}
+
+    async def batch_unlink_keys(
+        self,
+        keys: List[str],
+        confirmed_env: Optional[str] = None,
+        conn_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Non-blockingly UNLINK an explicit list of selected keys (cross-slot safe on clusters)."""
+        client = await self.get_client(conn_id)
+        active_conn = self.get_conn_info(conn_id) or {}
+        env = (active_conn.get("env") or "LOCAL").upper()
+        if env == "PROD":
+            if not confirmed_env or confirmed_env.strip().upper() != "PROD":
+                raise ValueError("Destructive operation on PROD requires typing 'PROD' to confirm.")
+
+        unique_keys = list(dict.fromkeys(k for k in keys if k))
+        if not unique_keys:
+            return {"success": True, "unlinked_count": 0, "requested_count": 0}
+
+        await self._unlink_keys_safe(client, unique_keys, chunk_size=100)
+        logger.warning(
+            f"BATCH UNLINK executed on '{active_conn.get('name')}' ({env}): {len(unique_keys)} keys unlinked"
+        )
+        return {"success": True, "unlinked_count": len(unique_keys), "requested_count": len(unique_keys)}
+
     async def set_hash_field(self, key_name: str, field: str, value: str, conn_id: Optional[str] = None) -> int:
         """Set a field on a hash key."""
         client = await self.get_client(conn_id)

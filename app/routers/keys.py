@@ -30,6 +30,12 @@ from app.models import (
     BulkDeleteDryRunResponse,
     BulkDeleteExecuteRequest,
     BulkDeleteExecuteResponse,
+    CreateKeyRequest,
+    CreateKeyResponse,
+    BatchTTLRequest,
+    BatchTTLResponse,
+    BatchUnlinkRequest,
+    BatchUnlinkResponse,
 )
 from app.redis_manager import redis_manager, DOWNLOAD_MAX_ITEMS
 
@@ -279,6 +285,69 @@ async def download_key_value(
         raise HTTPException(status_code=400, detail=str(ve))
     except Exception as e:
         raise_mapped_exception(e, f"Failed to download key '{key_name}'")
+
+
+@router.post("/keys", response_model=CreateKeyResponse, status_code=201, dependencies=[Depends(require_write_permission)])
+async def create_key_endpoint(
+    payload: CreateKeyRequest = Body(...),
+    conn_id: Optional[str] = Depends(get_target_conn_id),
+):
+    """Create a new Redis key (string, hash, list, set, zset). Rejects duplicates with 409 unless overwrite=true."""
+    try:
+        result = await redis_manager.create_key(
+            key_name=payload.key,
+            key_type=payload.type,
+            value=payload.value,
+            fields=[f.model_dump() for f in payload.fields] if payload.fields else None,
+            items=payload.items,
+            members=[m.model_dump() for m in payload.members] if payload.members else None,
+            ttl=payload.ttl,
+            overwrite=payload.overwrite,
+            conn_id=conn_id,
+        )
+        return result
+    except FileExistsError as fe:
+        raise HTTPException(status_code=409, detail=str(fe))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise_mapped_exception(e, f"Failed to create key '{payload.key}'")
+
+
+@router.post("/keys/batch/ttl", response_model=BatchTTLResponse, dependencies=[Depends(require_write_permission)])
+async def batch_update_ttl_endpoint(
+    payload: BatchTTLRequest = Body(...),
+    conn_id: Optional[str] = Depends(get_target_conn_id),
+):
+    """Update TTL (or persist with seconds=-1) across a batch of selected keys."""
+    if payload.seconds == 0 or payload.seconds < -1:
+        raise HTTPException(status_code=400, detail="TTL seconds must be -1 (persist) or a positive integer.")
+    try:
+        return await redis_manager.batch_update_ttl(
+            keys=payload.keys,
+            seconds=payload.seconds,
+            conn_id=conn_id,
+        )
+    except Exception as e:
+        raise_mapped_exception(e, "Failed to update TTL for selected keys")
+
+
+@router.post("/keys/batch/unlink", response_model=BatchUnlinkResponse, dependencies=[Depends(require_write_permission)])
+async def batch_unlink_endpoint(
+    payload: BatchUnlinkRequest = Body(...),
+    conn_id: Optional[str] = Depends(get_target_conn_id),
+):
+    """Non-blockingly UNLINK an explicit list of selected keys (cross-slot safe)."""
+    try:
+        return await redis_manager.batch_unlink_keys(
+            keys=payload.keys,
+            confirmed_env=payload.confirmed_env,
+            conn_id=conn_id,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise_mapped_exception(e, "Failed to unlink selected keys")
 
 
 @router.put("/keys/{key_name:path}/ttl", dependencies=[Depends(require_write_permission)])

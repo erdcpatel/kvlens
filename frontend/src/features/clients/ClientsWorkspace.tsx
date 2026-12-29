@@ -137,7 +137,7 @@ export default function ClientsWorkspace() {
   }
 
   return (
-    <div className="space-y-3 p-4" data-testid="clients-workspace">
+    <div className="h-full space-y-3 overflow-y-auto p-4" data-testid="clients-workspace">
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card/60 p-2.5">
         <div className="relative min-w-[220px] flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />

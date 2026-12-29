@@ -73,7 +73,7 @@ export default function TopologyWorkspace() {
   }
 
   return (
-    <div className="space-y-4 p-4" data-testid="topology-workspace">
+    <div className="h-full space-y-4 overflow-y-auto p-4" data-testid="topology-workspace">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card/60 px-3 py-2">
         <div className="flex items-center gap-2 text-xs">
           <Network className="size-4 text-primary" />

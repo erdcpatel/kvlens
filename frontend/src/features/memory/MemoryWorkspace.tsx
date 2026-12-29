@@ -60,6 +60,7 @@ export default function MemoryWorkspace() {
     setAnalysis(null);
     setLoadingOverview(false);
     setScanning(false);
+    setDeepConfirmOpen(false);
   }, [activeConnectionId]);
 
   const loadOverview = async () => {
@@ -89,7 +90,8 @@ export default function MemoryWorkspace() {
         '/api/memory/analyze',
         {
           pattern: pattern.trim() || '*',
-          sample_size: sampleSize,
+          sample_size:
+            scanMode === 'full' ? Math.max(sampleSize, overview?.dbsize ?? 0, 100_000) : sampleSize,
           scan_mode: scanMode,
         },
         {
@@ -143,7 +145,7 @@ export default function MemoryWorkspace() {
   }
 
   return (
-    <div className="space-y-4 p-4" data-testid="memory-workspace">
+    <div className="h-full space-y-4 overflow-y-auto p-4" data-testid="memory-workspace">
       {/* Top Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card/60 px-3 py-2">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">

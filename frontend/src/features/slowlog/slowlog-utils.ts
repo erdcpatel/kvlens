@@ -40,6 +40,17 @@ export function filterSlowlogEntries(
 }
 
 /**
+ * Normalize Redis SLOWLOG command tokens: standalone Redis may return a single
+ * space-joined command string inside a 1-element array.
+ */
+export function tokenizeSlowlogCommand(command: string[]): string[] {
+  if (command.length === 1 && command[0] && command[0].includes(' ')) {
+    return command[0].trim().split(/\s+/);
+  }
+  return command;
+}
+
+/**
  * Extract Lua script details (script body, KEYS, ARGV) for EVAL / EVALSHA commands.
  */
 export function extractLuaInfo(command: string[]): {
@@ -50,14 +61,15 @@ export function extractLuaInfo(command: string[]): {
   keys: string[];
   argv: string[];
 } | null {
-  if (command.length < 3) return null;
-  const verb = (command[0] ?? '').toUpperCase();
+  const tokens = tokenizeSlowlogCommand(command);
+  if (tokens.length < 3) return null;
+  const verb = (tokens[0] ?? '').toUpperCase();
   if (verb !== 'EVAL' && verb !== 'EVALSHA' && verb !== 'EVAL_RO' && verb !== 'EVALSHA_RO') {
     return null;
   }
-  const scriptOrSha = command[1] ?? '';
-  const numKeys = Math.max(0, Number.parseInt(command[2] ?? '0', 10) || 0);
-  const rest = command.slice(3);
+  const scriptOrSha = tokens[1] ?? '';
+  const numKeys = Math.max(0, Number.parseInt(tokens[2] ?? '0', 10) || 0);
+  const rest = tokens.slice(3);
   return {
     isLua: true,
     verb,
@@ -69,12 +81,13 @@ export function extractLuaInfo(command: string[]): {
 }
 
 /**
- * Build CSV content for slowlog export.
+ * Build CSV content for slowlog export with spreadsheet formula injection neutralization.
  */
 export function buildSlowlogCsv(entries: SlowlogEntry[]): string {
   const esc = (v: string | number | null | undefined) => {
-    const s = String(v ?? '');
-    return `"${s.replaceAll('"', '""')}"`;
+    const raw = String(v ?? '');
+    const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return `"${safe.replaceAll('"', '""')}"`;
   };
   const header = ['ID', 'Timestamp', 'Duration_ms', 'Command', 'Client_IP', 'Client_Name', 'Node'];
   const rows = entries.map((e) =>

@@ -45,6 +45,7 @@ import {
   filterSlowlogEntries,
   type SlowlogEntry,
   type TimeHorizon,
+  tokenizeSlowlogCommand,
 } from './slowlog-utils';
 
 type SlowlogResponse = components['schemas']['SlowlogResponse'];
@@ -83,6 +84,8 @@ export default function SlowlogWorkspace() {
     setData(null);
     setLoading(false);
     setZoomEntry(null);
+    setExportOpen(false);
+    setResetOpen(false);
     setQuery('');
     setHorizon('all');
   }, [activeConnectionId]);
@@ -91,7 +94,7 @@ export default function SlowlogWorkspace() {
     if (!activeConnectionId) return;
     setLoading(true);
     try {
-      const res = await apiClient.get<SlowlogResponse>(`/api/slowlog?count=${limit}`, {
+      const res = await apiClient.get<SlowlogResponse>(`/api/slowlog?limit=${limit}`, {
         connId: activeConnectionId,
         dropIfStale: true,
         tag: 'slowlog-fetch',
@@ -177,7 +180,7 @@ export default function SlowlogWorkspace() {
   }
 
   return (
-    <div className="space-y-3 p-4" data-testid="slowlog-workspace">
+    <div className="h-full space-y-3 overflow-y-auto p-4" data-testid="slowlog-workspace">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card/60 p-2.5">
         {/* Time Horizon Selector */}
@@ -410,7 +413,7 @@ export default function SlowlogWorkspace() {
                 {/* Arguments Breakdown */}
                 <div className="space-y-1">
                   <span className="text-[11px] font-semibold uppercase text-muted-foreground">
-                    Arguments Breakdown ({zoomEntry.command.length})
+                    Arguments Breakdown ({tokenizeSlowlogCommand(zoomEntry.command).length})
                   </span>
                   <div className="max-h-48 overflow-auto rounded-md border border-border">
                     <table className="w-full text-left font-mono text-[11px]">
@@ -421,7 +424,7 @@ export default function SlowlogWorkspace() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/50">
-                        {zoomEntry.command.map((arg, idx) => (
+                        {tokenizeSlowlogCommand(zoomEntry.command).map((arg, idx) => (
                           <tr key={`${idx}-${arg}`}>
                             <td className="px-2.5 py-1 text-muted-foreground">{idx}</td>
                             <td className="break-all px-2.5 py-1 text-foreground">{arg}</td>

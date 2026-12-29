@@ -13,7 +13,7 @@ export function AlertDialogOverlay({
 }: React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Overlay>) {
   return (
     <AlertDialogPrimitive.Overlay
-      className={cn('fixed inset-0 z-50 bg-black/75 backdrop-blur-xs', className)}
+      className={cn('fixed inset-0 z-[1100] bg-black/75 backdrop-blur-xs', className)}
       {...props}
     />
   );
@@ -28,7 +28,7 @@ export function AlertDialogContent({
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Content
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 grid w-full max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-2xl',
+          'fixed top-1/2 left-1/2 z-[1110] grid w-full max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-2xl',
           className,
         )}
         {...props}

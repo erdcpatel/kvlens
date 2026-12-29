@@ -1,6 +1,8 @@
 import { Loader2 } from 'lucide-react';
 import { lazy, Suspense, useEffect } from 'react';
 import { ConnectionFormDialog } from '@/features/connections/ConnectionFormDialog';
+import { CreateKeyDialog } from '@/features/inspector/CreateKeyDialog';
+import { KeyInspectorSheet } from '@/features/inspector/KeyInspectorSheet';
 import { useConnectionStore } from '@/stores/connection-store';
 import { useUiStore, type WorkspaceTab } from '@/stores/ui-store';
 import { CommandPalette } from './CommandPalette';
@@ -124,6 +126,8 @@ export function AppShell() {
       </div>
       <CommandPalette />
       <ConnectionFormDialog />
+      <KeyInspectorSheet />
+      <CreateKeyDialog />
     </div>
   );
 }

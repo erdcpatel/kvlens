@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from app import __version__
 from app.logger import setup_logging, logger
 from app.db import init_db, get_active_connection
 from app.config_loader import sync_connections_from_config
@@ -50,7 +51,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="KVLens",
     description="Lightweight, non-blocking web workbench for Redis and Redis Cluster",
-    version="0.1.0",
+    version=__version__,
     lifespan=lifespan
 )
 

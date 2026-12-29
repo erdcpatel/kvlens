@@ -45,6 +45,8 @@ export default function PubSubWorkspace() {
   const msgSeqRef = useRef(0);
   const pausedRef = useRef(false);
   const pausedQueueRef = useRef<PubSubDisplayMessage[]>([]);
+  const channelsRef = useRef<string[]>([]);
+  const patternsRef = useRef<string[]>([]);
 
   const [wsState, setWsState] = useState<'disconnected' | 'connecting' | 'connected'>(
     'disconnected',
@@ -83,12 +85,16 @@ export default function PubSubWorkspace() {
     disconnectWs();
     setChannels([]);
     setPatterns([]);
+    channelsRef.current = [];
+    patternsRef.current = [];
     setMessages([]);
     setPaused(false);
     pausedRef.current = false;
     pausedQueueRef.current = [];
     setPausedCount(0);
     setFilterQuery('');
+    setPubChannel('');
+    setPubPayload('');
     return () => {
       disconnectWs();
     };
@@ -112,6 +118,12 @@ export default function PubSubWorkspace() {
 
     ws.onopen = () => {
       setWsState('connected');
+      if (patternsRef.current.length > 0) {
+        ws.send(JSON.stringify({ action: 'psubscribe', patterns: patternsRef.current }));
+      }
+      if (channelsRef.current.length > 0) {
+        ws.send(JSON.stringify({ action: 'subscribe', channels: channelsRef.current }));
+      }
       toast.success('Connected to Redis Pub/Sub stream');
     };
 
@@ -160,12 +172,20 @@ export default function PubSubWorkspace() {
     if (subMode === 'pattern') {
       if (!patterns.includes(target)) {
         sendFrame({ action: 'psubscribe', patterns: [target] });
-        setPatterns((prev) => [...prev, target]);
+        setPatterns((prev) => {
+          const next = [...prev, target];
+          patternsRef.current = next;
+          return next;
+        });
       }
     } else {
       if (!channels.includes(target)) {
         sendFrame({ action: 'subscribe', channels: [target] });
-        setChannels((prev) => [...prev, target]);
+        setChannels((prev) => {
+          const next = [...prev, target];
+          channelsRef.current = next;
+          return next;
+        });
       }
     }
     setSubInput('');
@@ -173,12 +193,20 @@ export default function PubSubWorkspace() {
 
   const handleRemoveChannel = (ch: string) => {
     sendFrame({ action: 'unsubscribe', channels: [ch] });
-    setChannels((prev) => prev.filter((c) => c !== ch));
+    setChannels((prev) => {
+      const next = prev.filter((c) => c !== ch);
+      channelsRef.current = next;
+      return next;
+    });
   };
 
   const handleRemovePattern = (pat: string) => {
     sendFrame({ action: 'punsubscribe', patterns: [pat] });
-    setPatterns((prev) => prev.filter((p) => p !== pat));
+    setPatterns((prev) => {
+      const next = prev.filter((p) => p !== pat);
+      patternsRef.current = next;
+      return next;
+    });
   };
 
   const handleTogglePause = () => {

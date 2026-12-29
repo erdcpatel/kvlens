@@ -194,11 +194,11 @@ export default function BenchmarkWorkspace() {
     if (!activeConnectionId) return;
     setMatrixRunning(true);
     try {
-      const res = await apiClient.post<ClusterMatrixResponse>(
-        '/api/benchmark/cluster-matrix',
-        undefined,
-        { connId: activeConnectionId, dropIfStale: true, tag: 'bench-matrix' },
-      );
+      const res = await apiClient.get<ClusterMatrixResponse>('/api/benchmark/cluster-matrix', {
+        connId: activeConnectionId,
+        dropIfStale: true,
+        tag: 'bench-matrix',
+      });
       setMatrixResult(res);
     } catch (err) {
       if (!isAbortOrStaleError(err)) {

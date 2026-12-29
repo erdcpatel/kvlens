@@ -167,12 +167,16 @@ Redis is single-threaded. Blocking commands degrade cluster throughput and trigg
 
 | Flag / Environment Variable | Default | Description |
 | :--- | :--- | :--- |
-| `APP_READONLY` | `false` | When `true`, enforces strict global read-only mode across all connections. |
-| `REDIS_ENCRYPTION_KEY` | *(Auto-generated)* | Fernet AES-128 key for password encryption. Stored locally in `.secret.key`. |
-| `REDIS_CONNECTIONS_FILE` | `config/connections.yaml` | Path to declarative YAML connection definitions. Synced to SQLite on startup. |
+| `--readonly` / `APP_READONLY` | `false` | When `true` (`1`/`true`/`yes`), enforces strict global read-only mode across all connections. |
+| `--connections-file` / `REDIS_CONNECTIONS_FILE` | *(auto-discovered)* | Path to declarative YAML/JSON connection definitions (`config/connections.yaml`, etc.). Synced to SQLite on startup. |
+| `REDIS_DB_PATH` | `connections.db` | Override SQLite database file path. |
+| `REDIS_SECRET_KEY_FILE` | `.secret.key` | Override Fernet AES-128 key file path. |
+| `REDIS_INSIGHT_SECRET_KEY` | *(auto-generated)* | Direct Fernet AES-128 key via environment variable (bypasses key file). |
 | `REDIS_MAX_CONNECTIONS` | `10` | Maximum concurrent active Redis client pools maintained in multi-user containers. |
-| `PORT` / `APP_PORT` / `UVICORN_PORT` | `8001` | HTTP server listening port. |
-| `HOST` / `APP_HOST` / `UVICORN_HOST` | `0.0.0.0` | HTTP server bind host. |
+| `--port` / `PORT` / `APP_PORT` | `8001` | HTTP server listening port. |
+| `--host` / `HOST` / `APP_HOST` | `127.0.0.1` | HTTP server bind host. |
+| `LOG_LEVEL` | `INFO` | Logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
+| `LOG_FILE` | *(stdout)* | Optional file path for structured server logs. |
 | `environment: "PROD"` | — | Connections marked `PROD` automatically default to `read_only: true` unless explicitly overridden. |
 
 ---

@@ -79,8 +79,8 @@ Supporting Standalone instances, Sentinel high-availability setups, and multi-no
 - **Dual-Mode Keyspace Search & Instant In-Memory Filter**: Seamlessly toggle between client-side in-memory regex/glob/substring filtering (`< 1ms`, ~0.2ms, zero Redis network calls) and remote cluster `SCAN`. Features smart fallback and keyboard shortcuts (`Enter` / `Shift+Enter`).
 - **Browser Memory Safety Ceiling Guard (100,000 Keys Limit)**: Automatically pauses key accumulation when loaded keys reach the safety ceiling to preserve 60fps rendering and prevent browser tab crashes, with an explicit `Raise Ceiling (+100,000)` option.
 - **FastAPI Gzip Compression (85–90% Transfer Reduction)**: Automatic gzip compression on all API responses >= 1KB (`GZipMiddleware`), dramatically speeding up large keyspace transfers over HTTP.
-- **Web Worker Keyspace Indexing & Zero-UI-Jank Filtering**: Background Web Worker (`keys-worker.js`) handles heavy regex evaluation, prefix tokenization, and key hygiene checks without blocking the main browser thread.
-- **Keyspace Namespace & Key Hygiene Studio**: Interactive analytical studio (`#namespaceModal`) analyzing loaded keys with zero Redis cluster calls:
+- **Web Worker Keyspace Indexing & Zero-UI-Jank Filtering**: Background Web Worker (`keys-worker.ts`) handles heavy regex evaluation, prefix tokenization, and key hygiene checks without blocking the main browser thread.
+- **Keyspace Namespace & Key Hygiene Studio**: Interactive analytical studio (`NamespaceHygieneDialog.tsx`) analyzing loaded keys with zero Redis cluster calls:
   - **Namespace Distribution**: Visualizes prefix shares with gradient progress bars and 1-click `[🔍 Filter]` actions.
   - **Key Hygiene & Linting**: Flags naming anti-patterns (whitespace, double/trailing delimiters, keys > 128 chars) with direct inspection in the Slide-Over drawer.
 
@@ -307,17 +307,60 @@ Supporting Standalone instances, Sentinel high-availability setups, and multi-no
 
 ---
 
-### 16. Configuration Flags & Environment Variables
+### 16. CLI Flags, External Config & Environment Variables
 
-| Variable / Flag | Default | Scope | Description |
+#### `kvlens` CLI Flags
+| Flag | Default / Env Fallback | Description |
+| :--- | :--- | :--- |
+| `--version` | — | Print `kvlens <version>` and exit. |
+| `--host` | `HOST` / `APP_HOST` / `127.0.0.1` | Bind host (`0.0.0.0` for containers/LAN access). |
+| `--port` | `PORT` / `APP_PORT` / `8001` | HTTP server listening port. |
+| `--readonly` | `false` (`APP_READONLY=true`) | Enforce global read-only mode across all connections. |
+| `--connections-file` | `None` (`REDIS_CONNECTIONS_FILE`) | Explicit path to external YAML or JSON connections file. |
+| `--reload` | `false` | Enable auto-reload (development only). |
+
+#### External Configuration Search Order
+When `--connections-file` / `REDIS_CONNECTIONS_FILE` is not set, KVLens searches in order from your **current working directory** (PyPI install) or **repo root** (local dev):
+1. `config/connections.yaml`
+2. `config/connections.yml`
+3. `connections.yaml`
+4. `connections.yml`
+5. `config/connections.json`
+6. `connections.json`
+
+A `.env` file in the same root directory is auto-loaded and supports `${VAR}` and `${VAR:-default}` interpolation inside YAML/JSON connection definitions.
+
+#### Environment Variables
+| Variable | Default | Scope | Description |
 | :--- | :--- | :--- | :--- |
-| `APP_READONLY` | `false` | Global | Enforces strict read-only mode across all connections. Disables bulk delete, key deletions, and TTL edits. |
-| `REDIS_ENCRYPTION_KEY` | *(Auto-generated)* | Backend | Fernet AES-128 encryption key for SQLite password storage. Stored locally in `.secret.key`. |
-| `REDIS_CONNECTIONS_FILE` | `config/connections.yaml` | Backend | Declarative YAML file defining connection endpoints, environments, and seed nodes. Synced on startup. |
-| `REDIS_MAX_CONNECTIONS` | `10` | Pool | Maximum concurrent active Redis client pools cached in multi-user container environments. |
-| `PORT` / `APP_PORT` / `UVICORN_PORT` | `8001` | Server | HTTP server listening port. |
-| `HOST` / `APP_HOST` / `UVICORN_HOST` | `0.0.0.0` | Server | HTTP server bind address. |
-| `environment: "PROD"` | — | Connection | Connections marked with `PROD` automatically default to `read_only: true` unless explicitly overridden. |
+| `APP_READONLY` | `false` | Global | Set to `1`, `true`, or `yes` to enforce strict read-only mode across all connections. |
+| `REDIS_CONNECTIONS_FILE` | *(auto-discovered)* | Config | Explicit path to declarative YAML/JSON connections file synced on startup. |
+| `REDIS_DB_PATH` | `connections.db` | Storage | Override SQLite database path (ideal for Docker volumes / CI). |
+| `REDIS_SECRET_KEY_FILE` | `.secret.key` | Security | Override Fernet key file path used to encrypt stored connection passwords. |
+| `REDIS_INSIGHT_SECRET_KEY` | *(auto-generated)* | Security | Provide a Fernet AES-128 key directly via environment variable (bypasses key file). |
+| `REDIS_MAX_CONNECTIONS` | `10` | Pool | Maximum concurrent active Redis client pools cached in multi-user containers. |
+| `HOST` / `APP_HOST` | `127.0.0.1` | Server | HTTP server bind address (fallback for `--host`). |
+| `PORT` / `APP_PORT` | `8001` | Server | HTTP server listening port (fallback for `--port`). |
+| `LOG_LEVEL` | `INFO` | Logging | Python logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
+| `LOG_FILE` | *(stdout)* | Logging | Optional file path for structured server logs. |
+| `environment: "PROD"` | — | Connection | Connections marked `PROD` automatically default to `read_only: true` unless overridden. |
+
+#### PyPI & Container Usage Examples
+```bash
+# Quick local launch
+pip install kvlens
+kvlens
+
+# External config + read-only + custom port
+kvlens --host 0.0.0.0 --port 8080 --readonly --connections-file /etc/kvlens/connections.yaml
+
+# Externalized state paths (Docker / Kubernetes / CI)
+REDIS_DB_PATH=/data/connections.db \
+REDIS_SECRET_KEY_FILE=/data/.secret.key \
+REDIS_CONNECTIONS_FILE=/etc/kvlens/connections.yaml \
+LOG_LEVEL=INFO \
+kvlens --host 0.0.0.0 --port 8001
+```
 
 ---
 
@@ -357,17 +400,23 @@ Supporting Standalone instances, Sentinel high-availability setups, and multi-no
 
 ### 1. Installation
 
-Clone this repository and create a virtual environment:
+**From PyPI (recommended):**
 ```bash
-git clone https://github.com/erdcpatel/redis-insight-py.git
-cd redis-insight-py
+pip install kvlens
+kvlens --port 8001
+```
+
+**From source (development):**
+```bash
+git clone https://github.com/erdcpatel/kvlens.git
+cd kvlens
 
 # Create and activate virtual environment
 python3 -m venv .venv
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 
 # Install Python dependencies
-pip install -r requirements.txt
+pip install -r backend/requirements.txt
 ```
 
 ### 2. Configuration (Optional)

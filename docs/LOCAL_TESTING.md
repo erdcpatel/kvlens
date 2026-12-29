@@ -248,7 +248,7 @@ Before pushing any feature branch or opening a PR, perform this quick 2-minute v
      - Click `Raise Ceiling` &rarr; ceiling increases by +100,000 and Load More is re-enabled.
 
 15. **Keyspace Namespace & Key Hygiene Studio**:
-    - [ ] Click `[Namespaces]` in Keys toolbar &rarr; `#namespaceModal` opens:
+    - [ ] Open **`⋯ → Namespaces & Hygiene`** in the Keys toolbar &rarr; `NamespaceHygieneDialog` opens:
       - Verify KPI cards render Analyzed Keys, Distinct Namespaces, Top Namespace % share, and Hygiene Flags count.
       - Verify Namespace Distribution table displays prefixes with gradient progress bars.
       - Click `[🔍 Filter]` on any prefix &rarr; modal closes, search query is populated, and table filters instantly.
@@ -262,9 +262,9 @@ Before pushing any feature branch or opening a PR, perform this quick 2-minute v
 Before committing changes or opening a Pull Request, every engineer and AI agent must complete this checklist:
 
 ```markdown
-- [ ] 1. Frontend Build: Run `cd frontend && npm run build` (0 errors, dist generated; `frontend/dist/` is gitignored).
-- [ ] 2. Backend Automated Tests: Run `PYTHONPATH=backend pytest backend/tests/` (All 135+ tests must pass).
-- [ ] 3. Playwright E2E Tests: Run `cd frontend && npx playwright test` (All 19+ tests must pass).
+- [ ] 1. Frontend Quality & Build: Run `cd frontend && npm run typecheck && npm run lint && npm test && npm run build` (0 errors, dist generated; `frontend/dist/` is gitignored).
+- [ ] 2. Backend Automated Tests: Run `pytest -q` from repo root (All 136+ tests must pass; `backend/tests/conftest.py` isolates runs from local `connections.db`).
+- [ ] 3. Playwright E2E Tests: Run `cd frontend && npx playwright test` (All 6 E2E specs pass; cluster spec skips cleanly when Redis Cluster port `7000` is unavailable).
 - [ ] 4. Documentation & Skills Synchronization:
       - [ ] `AGENTS.md` updated with any new architecture rules, flags, or modules.
       - [ ] `.agents/skills/redis-insight-dev/SKILL.md` updated with new runbooks or APIs.

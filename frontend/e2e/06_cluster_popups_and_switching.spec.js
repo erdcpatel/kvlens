@@ -75,6 +75,9 @@ test.describe('Phase QA-2: Live 6-Node Redis Cluster, Cluster Popups, Switching 
 
     const consoleErrors = [];
     const pageErrors = [];
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) =>
+      route.fulfill({ status: 200, contentType: 'text/css', body: '' }),
+    );
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });

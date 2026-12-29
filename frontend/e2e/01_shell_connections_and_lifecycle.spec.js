@@ -33,6 +33,9 @@ test.describe('Phase 1 & Rule 6: AppShell, Connections, Vitals & Zero Auto-Diagn
     const conn = await ensureLocalConnection(request);
     const consoleErrors = [];
     const pageErrors = [];
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) =>
+      route.fulfill({ status: 200, contentType: 'text/css', body: '' }),
+    );
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });

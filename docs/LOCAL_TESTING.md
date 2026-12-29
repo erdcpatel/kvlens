@@ -10,8 +10,8 @@ The repository has three testing layers:
 
 | Layer | Runner | Command | Description |
 |---|---|---|---|
-| **1. Unit & Component Tests** | `pytest` | `PYTHONPATH=. pytest tests/` | Fast unit tests with mocked Redis clients covering all endpoints, crypto, models, stream inspection, and cluster lifecycle (105+ tests). |
-| **2. Live Integration Tests** | `pytest` | `PYTHONPATH=. pytest tests/test_live_local.py` | Real end-to-end API tests against running standalone (port 6379) and 6-node Redis cluster (ports 7000–7005). |
+| **1. Unit & Component Tests** | `pytest` | `PYTHONPATH=backend pytest backend/tests/` | Fast unit tests with mocked Redis clients covering all endpoints, crypto, models, stream inspection, and cluster lifecycle (105+ tests). |
+| **2. Live Integration Tests** | `pytest` | `PYTHONPATH=backend pytest backend/tests/test_live_local.py` | Real end-to-end API tests against running standalone (port 6379) and 6-node Redis cluster (ports 7000–7005). |
 | **3. Browser E2E UI Tests** | `Playwright` | `cd frontend && npx playwright test` | Headless browser testing verifying UI rendering, cluster switching lifecycle, in-pane context subtitles, stream inspector, topology modal, diagnostic studios, virtual scrolling, and toast feedback (15+ tests). |
 
 
@@ -56,7 +56,7 @@ The 6-node cluster configuration lives in `${REDIS_CLUSTER_DIR:-$HOME/workspace/
 Start the RedisInsight server using your virtual environment:
 
 ```bash
-python run.py
+python backend/run.py
 ```
 
 The application will start on **`http://localhost:8001`** (or port configured via `PORT` environment variable).
@@ -78,7 +78,7 @@ npm --prefix frontend run build
 ### A. Run All Pytest Tests (Unit & Live Integration)
 
 ```bash
-PYTHONPATH=. pytest -v tests/
+PYTHONPATH=backend pytest -v backend/tests/
 ```
 
 ### B. Run Live Integration Tests Only
@@ -86,7 +86,7 @@ PYTHONPATH=. pytest -v tests/
 Make sure both standalone and cluster are running (`./scripts/manage_local_redis.sh start-all`), then execute:
 
 ```bash
-PYTHONPATH=. pytest -v tests/test_live_local.py
+PYTHONPATH=backend pytest -v backend/tests/test_live_local.py
 ```
 
 These tests verify:
@@ -131,7 +131,7 @@ You can validate the Hybrid Read-Only Mode locally in two ways:
 ### Method A: Environment Variable (`APP_READONLY=true`)
 Run the server with the global read-only environment variable:
 ```bash
-APP_READONLY=true python run.py
+APP_READONLY=true python backend/run.py
 ```
 - Open `http://localhost:8001`.
 - Any connected cluster or standalone instance will show the **`[🔒 READ ONLY]`** badge in the navbar.
@@ -262,8 +262,8 @@ Before pushing any feature branch or opening a PR, perform this quick 2-minute v
 Before committing changes or opening a Pull Request, every engineer and AI agent must complete this checklist:
 
 ```markdown
-- [ ] 1. Frontend Build: Run `cd frontend && npm run build` (0 errors, dist generated; `dist/` is gitignored).
-- [ ] 2. Backend Automated Tests: Run `PYTHONPATH=. pytest tests/` (All 106+ tests must pass).
+- [ ] 1. Frontend Build: Run `cd frontend && npm run build` (0 errors, dist generated; `frontend/dist/` is gitignored).
+- [ ] 2. Backend Automated Tests: Run `PYTHONPATH=backend pytest backend/tests/` (All 135+ tests must pass).
 - [ ] 3. Playwright E2E Tests: Run `cd frontend && npx playwright test` (All 19+ tests must pass).
 - [ ] 4. Documentation & Skills Synchronization:
       - [ ] `AGENTS.md` updated with any new architecture rules, flags, or modules.

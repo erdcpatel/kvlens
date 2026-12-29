@@ -1,3 +1,4 @@
+import os
 import sqlite3
 import uuid
 import json
@@ -7,7 +8,22 @@ from typing import Optional, Dict, Any, List
 
 from app.crypto import encrypt_secret, decrypt_secret
 
-DB_PATH = Path(__file__).resolve().parent.parent / "connections.db"
+
+def _resolve_db_path() -> Path:
+    env_override = os.environ.get("REDIS_DB_PATH")
+    if env_override:
+        return Path(env_override)
+    repo_root = Path(__file__).resolve().parents[2]
+    if (repo_root / "backend" / "app").is_dir():
+        return repo_root / "connections.db"
+    cwd_path = Path.cwd() / "connections.db"
+    legacy_path = Path(__file__).resolve().parent.parent / "connections.db"
+    if not cwd_path.exists() and legacy_path.exists():
+        return legacy_path
+    return cwd_path
+
+
+DB_PATH = _resolve_db_path()
 
 
 def get_db_connection() -> sqlite3.Connection:

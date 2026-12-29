@@ -54,18 +54,19 @@ Repository = "https://github.com/erdcpatel/kvlens"
 Issues = "https://github.com/erdcpatel/kvlens/issues"
 
 [tool.hatch.version]
-path = "app/__init__.py"
+path = "backend/app/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["app"]
+sources = ["backend"]
+packages = ["backend/app"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"dist" = "app/dist"
+"frontend/dist" = "app/dist"
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "/app",
-    "/dist",
+    "/backend/app",
+    "/frontend/dist",
     "/README.md",
     "/pyproject.toml",
 ]

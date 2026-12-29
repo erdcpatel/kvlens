@@ -11,41 +11,48 @@ from app.db import upsert_config_connection, list_connections
 logger = logging.getLogger(__name__)
 
 
-def _resolve_app_root() -> Path:
+def _resolve_app_roots() -> List[Path]:
     repo_root = Path(__file__).resolve().parents[2]
     if (repo_root / "backend" / "app").is_dir():
-        return repo_root
-    return Path.cwd()
+        return [repo_root]
+    cwd = Path.cwd()
+    legacy = Path(__file__).resolve().parent.parent
+    return [cwd] if cwd == legacy else [cwd, legacy]
 
 
-_APP_ROOT = _resolve_app_root()
+_APP_ROOTS = _resolve_app_roots()
 
 CONFIG_SEARCH_PATHS = [
-    _APP_ROOT / "config" / "connections.yaml",
-    _APP_ROOT / "config" / "connections.yml",
-    _APP_ROOT / "connections.yaml",
-    _APP_ROOT / "connections.yml",
-    _APP_ROOT / "config" / "connections.json",
-    _APP_ROOT / "connections.json",
+    root / rel
+    for root in _APP_ROOTS
+    for rel in (
+        Path("config") / "connections.yaml",
+        Path("config") / "connections.yml",
+        Path("connections.yaml"),
+        Path("connections.yml"),
+        Path("config") / "connections.json",
+        Path("connections.json"),
+    )
 ]
 
 
 def load_env_file() -> None:
     """Load key-value pairs from .env file into os.environ if present."""
-    env_path = _resolve_app_root() / ".env"
-    if env_path.exists() and env_path.is_file():
-        try:
-            for line in env_path.read_text(encoding="utf-8").splitlines():
-                line = line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                k, v = line.split("=", 1)
-                k = k.strip()
-                v = v.strip().strip("'\"")
-                if k and k not in os.environ:
-                    os.environ[k] = v
-        except Exception as e:
-            logger.warning(f"Failed to read .env file: {e}")
+    for root in _resolve_app_roots():
+        env_path = root / ".env"
+        if env_path.exists() and env_path.is_file():
+            try:
+                for line in env_path.read_text(encoding="utf-8").splitlines():
+                    line = line.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    k, v = line.split("=", 1)
+                    k = k.strip()
+                    v = v.strip().strip("'\"")
+                    if k and k not in os.environ:
+                        os.environ[k] = v
+            except Exception as e:
+                logger.warning(f"Failed to read .env file: {e}")
 
 
 def is_app_readonly() -> bool:

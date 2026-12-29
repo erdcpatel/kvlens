@@ -157,11 +157,11 @@ function renderAppShell() {
       <aside class="sidebar">
         <div class="sidebar-header">
           <div class="brand">
-            <div class="brand-icon">
-              <i data-lucide="layers" style="width: 18px; height: 18px;"></i>
+            <div class="brand-icon" aria-hidden="true" style="background: transparent; box-shadow: none; padding: 0;">
+              <img src="/kvlens-icon.svg" alt="KVLens" style="width: 30px; height: 30px; display: block; border-radius: 8px;" />
             </div>
             <div class="brand-title">
-              <h2>RedisInsight</h2>
+              <h2>KVLens</h2>
             </div>
           </div>
           <button type="button" class="sidebar-toggle-btn" id="btnToggleSidebar" title="Toggle Sidebar (Ctrl+B)">

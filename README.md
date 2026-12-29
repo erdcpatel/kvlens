@@ -1,8 +1,16 @@
-# Redis Insight Py
+# KVLens
 
-High-performance, async Redis management & data visualization platform built with **Python 3 / FastAPI**, **Redis AsyncIO**, and a **Responsive Glassmorphic Data Grid**.
+Lightweight, non-blocking web workbench for **Redis®** and **Redis Cluster**, built with **Python 3 / FastAPI**, **AsyncIO**, and a responsive glassmorphic UI.
 
-Designed as a modern, lightweight, and responsive alternative to RedisInsight, supporting Standalone Redis instances, Sentinel high-availability setups, and multi-node Redis Clusters with live topology discovery and real-time key inspection.
+Supporting Standalone instances, Sentinel high-availability setups, and multi-node Redis Clusters with live topology discovery, real-time key inspection, key creation & cloning, multi-select bulk actions, memory/TTL diagnostics, slowlog profiling, benchmarking, and live Pub/Sub streaming.
+
+> **Install & Run:**
+> ```bash
+> pip install kvlens
+> kvlens --port 8001
+> ```
+
+> **Trademark Notice:** *Redis is a registered trademark of Redis Ltd. Any rights therein are reserved to Redis Ltd. KVLens is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Redis Ltd.*
 
 ---
 

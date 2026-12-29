@@ -1,4 +1,4 @@
-// Client side logic for Redis Insight Py
+// Client side logic for KVLens
 
 document.addEventListener('DOMContentLoaded', () => {
     initIcons();

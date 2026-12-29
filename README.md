@@ -1,13 +1,15 @@
 # KVLens
 
-Lightweight, non-blocking web workbench for **Redis®** and **Redis Cluster**, built with **Python 3 / FastAPI**, **AsyncIO**, and a responsive glassmorphic UI.
+Lightweight, non-blocking web workbench for **Redis®** and **Redis Cluster**, built with **Python 3 / FastAPI**, **AsyncIO**, and a modern **React 19 + TypeScript + Tailwind CSS v4 + shadcn/ui** interface with **Obsidian Craft (dark)** and **Daylight Paper (light)** WCAG AA/AAA themes.
 
 Supporting Standalone instances, Sentinel high-availability setups, and multi-node Redis Clusters with live topology discovery, real-time key inspection, key creation & cloning, multi-select bulk actions, memory/TTL diagnostics, slowlog profiling, benchmarking, and live Pub/Sub streaming.
 
-> **Install & Run:**
+> **Install & Run (PyPI):**
 > ```bash
 > pip install kvlens
 > kvlens --port 8001
+> # Or run without a global install:
+> uvx kvlens --port 8001
 > ```
 
 > **Trademark Notice:** *Redis is a registered trademark of Redis Ltd. Any rights therein are reserved to Redis Ltd. KVLens is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Redis Ltd.*
@@ -72,17 +74,15 @@ Supporting Standalone instances, Sentinel high-availability setups, and multi-no
   - **Smart Fallback to Remote SCAN**: If a local query yields 0 matches among loaded keys, pressing `Enter` or clicking the fallback button `[🌐 Scan Redis Cluster for "..."]` automatically falls back to querying the Redis cluster.
   - **Inline Clear Button**: `[x]` clear button inside the search input quickly resets the search pattern back to `*` with zero delay.
 - **Browser Memory Safety Ceiling Guard (100,000 Keys Limit)**:
-  - Automatically pauses progressive key accumulation when loaded keys reach the safety ceiling (default `100,000`) to prevent browser tab crashes and memory leaks.
-  - Displays a glassmorphic amber banner with an explicit `Raise Ceiling (+100,000)` option for workstations with sufficient RAM.
-- **Visual Scan Progress Shimmer & Active Cursor Spinner**: Top animated shimmer progress bar (`.scan-progress-shimmer`) and dynamic spinning badge in `#scanStatusText` provide real-time cursor feedback during background SCAN sweeps.
-- **Glassmorphic Toast Notifications & In-Place Copy Feedback**: Completely eliminated native blocking `alert()` popups. Copying keys, string values, JSON structures, Stream entries, and Slowlog commands displays immediate green checkmark feedback (`Copied!`) and non-blocking auto-dismissing toast pills with resilient Clipboard API fallback.
-- **Dual-Mode Keyspace Search & Instant In-Memory Filter**: Seamlessly toggle between client-side in-memory regex/glob/substring filtering (`< 1ms`, ~0.2ms, zero Redis network calls) and remote cluster `SCAN`. Features smart fallback and keyboard shortcuts (`Enter` / `Shift+Enter`).
-- **Browser Memory Safety Ceiling Guard (100,000 Keys Limit)**: Automatically pauses key accumulation when loaded keys reach the safety ceiling to preserve 60fps rendering and prevent browser tab crashes, with an explicit `Raise Ceiling (+100,000)` option.
+  - Automatically pauses progressive key accumulation when loaded keys reach the safety ceiling (default `100,000`) to preserve 60fps rendering and prevent browser tab crashes.
+  - Displays an amber safety banner advising operators to refine their pattern or use Remote SCAN.
+- **Visual Scan Progress & Active Cursor Telemetry**: Live scan progress indicator and cursor status provide real-time feedback during background `SCAN` sweeps.
+- **Non-Blocking Toast Notifications & In-Place Copy Feedback**: Zero native browser `alert()`/`confirm()`/`prompt()` dialogs. Copying keys, string values, JSON structures, Stream entries, and Slowlog commands displays immediate green checkmark feedback (`Copied!`) and non-blocking toast notifications with Clipboard API fallback.
 - **FastAPI Gzip Compression (85–90% Transfer Reduction)**: Automatic gzip compression on all API responses >= 1KB (`GZipMiddleware`), dramatically speeding up large keyspace transfers over HTTP.
-- **Web Worker Keyspace Indexing & Zero-UI-Jank Filtering**: Background Web Worker (`keys-worker.ts`) handles heavy regex evaluation, prefix tokenization, and key hygiene checks without blocking the main browser thread.
-- **Keyspace Namespace & Key Hygiene Studio**: Interactive analytical studio (`NamespaceHygieneDialog.tsx`) analyzing loaded keys with zero Redis cluster calls:
-  - **Namespace Distribution**: Visualizes prefix shares with gradient progress bars and 1-click `[🔍 Filter]` actions.
-  - **Key Hygiene & Linting**: Flags naming anti-patterns (whitespace, double/trailing delimiters, keys > 128 chars) with direct inspection in the Slide-Over drawer.
+- **Web Worker Keyspace Indexing & Zero-UI-Jank Filtering**: Background Web Worker handles heavy regex evaluation, prefix tokenization, and key hygiene checks without blocking the main browser thread.
+- **Keyspace Namespace & Key Hygiene Studio**: Interactive analytical dialog analyzing loaded keys with zero Redis cluster calls:
+  - **Namespace Distribution**: Visualizes prefix shares with progress bars and 1-click `[Filter]` actions.
+  - **Key Hygiene & Linting**: Flags naming anti-patterns (whitespace, double/trailing delimiters, keys > 128 chars) with direct inspection in the Key Inspector.
 
 - **Real-Time Auto-Refresh Pattern Watcher**:
   - Watch for keys matching your active pattern (e.g., `orders:*`) and data type filter automatically.
@@ -114,8 +114,8 @@ Supporting Standalone instances, Sentinel high-availability setups, and multi-no
   - Type-aware viewers for `string`, `hash`, `list`, `set`, `zset`, and `stream`.
   - **Enhanced Redis Stream Inspector**:
     - **Timestamp Parsing & Relative Duration**: Automatically extracts Unix millisecond timestamps from Stream IDs (`<timestamp_ms>-<seq>`), rendering formatted local ISO timestamps and high-contrast relative duration badges (e.g., `1S AGO`, `5M AGO`, `2D AGO`).
-    - **Interactive Live Search Filter**: Real-time client-side filter (`#streamFilterInput`) matching Stream IDs, field keys, and field values with instant count feedback (`Showing X of Y entries`).
-    - **High-Contrast Field Chips**: Fields and values are formatted into clean pill chips (`.stream-entry-pill`) for high density and readability.
+    - **Interactive Live Search Filter**: Real-time client-side filter matching Stream IDs, field keys, and field values with instant count feedback (`Showing X of Y entries`).
+    - **High-Contrast Field Chips**: Fields and values are formatted into high-contrast structured rows/chips readable in both dark and light themes.
     - **1-Click Copy Controls**: Copy individual Entry IDs or full Entry JSON objects with animated checkmark confirmation (`Copied!`).
   - **Large Hash Pagination**: Hashes with thousands or millions of fields paginate smoothly (200 fields/page) with server-side field-level search.
   - **Raw Value Download**: Download key values directly as raw JSON/files with 1 click.
@@ -281,10 +281,8 @@ Supporting Standalone instances, Sentinel high-availability setups, and multi-no
 - **In-Flight Cancellation via `AbortController`**:
   - Any long-running keyspace or memory scan is tied to an `AbortController`.
   - Switching clusters or exiting tabs instantly aborts the in-flight network request, eliminating race conditions or stale data overwriting the new cluster's view.
-- **In-Pane Context Identification Bars**:
-  - Every workspace view displays the active target cluster context (name, endpoint, environment badge, topology badge):
-    - **Keys Action Bar**: Displays `#keysTargetCapsule` right alongside View Mode and Safe SCAN controls.
-    - **Diagnostic Modals**: Display `.modal-subtitle` (e.g. `#memoryTargetSubtitle`, `#slowlogTargetSubtitle`, `#topologyTargetSubtitle`, `#clientsTargetSubtitle`) directly beneath the modal title.
+- **Single Source of Truth Telemetry (`StatusBar`)**:
+  - Active connection name, environment badge, read-only lock, node count (clickable to Cluster Topology), key count, memory, and ping latency are surfaced cleanly in the bottom `StatusBar` without cluttering individual workspace headers.
 
 ---
 

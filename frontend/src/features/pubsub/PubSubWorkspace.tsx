@@ -363,7 +363,7 @@ export default function PubSubWorkspace() {
                       type="button"
                       aria-label={`Unsubscribe pattern ${p}`}
                       onClick={() => handleRemovePattern(p)}
-                      className="ml-0.5 hover:text-red-300 cursor-pointer"
+                      className="ml-0.5 hover:text-red-700 dark:hover:text-red-300 cursor-pointer"
                     >
                       <X className="size-3" />
                     </button>
@@ -376,7 +376,7 @@ export default function PubSubWorkspace() {
                       type="button"
                       aria-label={`Unsubscribe channel ${c}`}
                       onClick={() => handleRemoveChannel(c)}
-                      className="ml-0.5 hover:text-red-300 cursor-pointer"
+                      className="ml-0.5 hover:text-red-700 dark:hover:text-red-300 cursor-pointer"
                     >
                       <X className="size-3" />
                     </button>
@@ -451,7 +451,7 @@ export default function PubSubWorkspace() {
                     <span className="font-mono text-[10px] text-muted-foreground">
                       {formatBytes(msg.size)}
                     </span>
-                    <span className="text-[10px] text-cyan-400">
+                    <span className="text-[10px] text-cyan-700 dark:text-cyan-400">
                       {formatRelativeTime(msg.receivedAtSec)}
                     </span>
                   </div>

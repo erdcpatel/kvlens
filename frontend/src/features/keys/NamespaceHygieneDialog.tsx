@@ -150,9 +150,9 @@ export function NamespaceHygieneDialog({ open, onOpenChange }: NamespaceHygieneD
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       {issue.count > 0 ? (
-                        <AlertCircle className="size-4 text-amber-400" />
+                        <AlertCircle className="size-4 text-amber-600 dark:text-amber-400" />
                       ) : (
-                        <ShieldCheck className="size-4 text-emerald-400" />
+                        <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
                       )}
                       <span className="font-medium text-foreground">{issue.label}</span>
                     </div>

@@ -135,15 +135,14 @@ When grouping keys in the Virtual Folder tree:
 
 ## 4. UI/UX Architecture & In-Pane Identity
 
-1. **Global Context Single Source of Truth & Zero Redundancy**:
-   - Active cluster metadata (cluster name, host:port, DB, environment badge, topology status) is retained **solely in the Global Top Header Bar** (`#topConnContainer`) and Left Sidebar.
-   - Sub-headers, subtitle badge clusters, and inner target capsules are stripped from workspace tab panes to reclaim vertical screen space and prevent state drift.
-   - Global vitals capsule in the top-right navbar serves as the single authoritative source for telemetry; navigation tabs and section H1 headers do not duplicate count badges.
-   - Key inspection uses an ergonomic right **Slide-Over Drawer** (`#keyDetailModal`), leaving the keys table visible and interactive.
+1. **Global Context Single Source of Truth & Dual-Theme Contrast**:
+   - Active connection metadata (name, environment badge, read-only lock, node count, DBSIZE, memory, latency) is retained **solely in the bottom `StatusBar`** (`vitals-capsule`) and Left Sidebar (`Sidebar.tsx`).
+   - Key inspection (`KeyInspectorSheet.tsx`) uses Layout 1 inline split-pane inside `KeysWorkspace.tsx` and a right `<Sheet />` overlay from diagnostic tabs.
+   - **Obsidian Craft (dark) / Daylight Paper (light) WCAG AA/AAA Rule**: Always pair accent text classes with both light and dark shades (e.g. `text-cyan-700 dark:text-cyan-300`, `text-amber-800 dark:text-amber-300`, `text-emerald-700 dark:text-emerald-400`, `text-purple-700 dark:text-purple-300`, `text-red-700 dark:text-red-400`).
 2. **Redis Stream Inspector Standards**:
    - Parse millisecond timestamps from Stream IDs (`<timestamp>-<seq>`), rendering full date/time and relative time tags (`1S AGO`).
-   - Provide an instant client-side search/filter (`#streamFilterInput`) matching IDs, field names, and values with live count badges.
-   - Provide one-click copy buttons for Entry ID and full Entry JSON with visual checkmark feedback.
+   - Provide an instant client-side search/filter in `StreamViewer.tsx` matching IDs, field names, and values with live count badges.
+   - Provide one-click `<CopyButton />` controls for Entry ID and full Entry JSON.
 3. **Number & Memory Formatting**:
    - Format numbers using `.toLocaleString()` (e.g., `1,000`, `25,400`).
    - Format byte memory with standard binary units (`B`, `KB`, `MB`, `GB`) to 2 decimal places.
@@ -167,30 +166,29 @@ When grouping keys in the Virtual Folder tree:
 ## 6. Local Testing & Verification Runbook
 
 ### Environment Setup
-- Python 3.13 venv path: `/Users/dhavalpatel/workspace/venv/py313/bin/python`
+- Python 3.10+ virtualenv (`.venv` in repo root; `pytest` picks up `pythonpath = ["backend"]` from `pyproject.toml`)
 - Standalone Redis: `127.0.0.1:6379`
-- 6-Node Redis Cluster: Ports `7000-7005` (managed via `./scripts/manage_local_redis.sh`)
-  - *Note on macOS*: macOS AirPlay Receiver listens on port 7000 (`afs3-fileserver`). Cluster tests verify port availability and gracefully skip port 7000 if occupied by macOS services.
+- 6-Node Redis Cluster: Ports `7000-7005` (managed via `./scripts/manage_local_redis.sh` or Docker `--network host`)
+  - *Note on macOS*: macOS AirPlay Receiver listens on port 7000 (`afs3-fileserver`). Cluster tests verify port availability and gracefully skip port 7000 if occupied or not running.
 
-### Build Frontend
+### Build & Verify Frontend
 ```bash
-cd /Users/dhavalpatel/workspace/redis-insight-py/frontend
-npm run build
+cd frontend
+npm run typecheck && npm run lint && npm test && npm run build
 ```
 
 ### Run Backend Pytest Suite
 ```bash
-cd /Users/dhavalpatel/workspace/redis-insight-py
-PYTHONPATH=. /Users/dhavalpatel/workspace/venv/py313/bin/pytest tests/
+pytest -q
 ```
-Expected: 120+ tests pass (1 skipped for macOS AirPlay port 7000).
+Expected: 135+ tests pass (136 passed when 6-node cluster is running on port 7000).
 
 ### Run Playwright Browser E2E Tests
 ```bash
-cd /Users/dhavalpatel/workspace/redis-insight-py/frontend
-npx playwright test
+cd frontend
+npm run test:e2e
 ```
-Expected: 27+ tests pass (1 skipped for macOS AirPlay port 7000).
+Expected: 6/6 specs pass (including `06_cluster_popups_and_switching.spec.js` when 6-node Redis Cluster is running on port 7000).
 
 ---
 
@@ -245,9 +243,9 @@ Redis Pub/Sub Studio provides real-time event streaming and message inspection:
 Before committing or pushing any code, verify and complete this checklist:
 
 ```markdown
-- [ ] 1. Frontend Build: `cd frontend && npm run build` (0 errors, dist generated; `dist/` is gitignored).
-- [ ] 2. Backend Pytest: `PYTHONPATH=. pytest tests/` (120+ tests passed).
-- [ ] 3. Playwright E2E: `cd frontend && npx playwright test` (27+ tests passed).
+- [ ] 1. Frontend Checks & Build: `cd frontend && npm run typecheck && npm run lint && npm test && npm run build` (0 errors; `frontend/dist/` is gitignored).
+- [ ] 2. Backend Pytest: `pytest -q` (135+ tests passed).
+- [ ] 3. Playwright E2E: `cd frontend && npm run test:e2e` (all standalone + cluster specs passed).
 - [ ] 4. Documentation & Skills Synchronization:
       - `AGENTS.md` updated with any new architecture rules, flags, or modules.
       - `.agents/skills/redis-insight-dev/SKILL.md` updated with new runbooks or APIs.

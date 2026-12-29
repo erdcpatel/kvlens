@@ -301,13 +301,13 @@ export default function BenchmarkWorkspace() {
                 <div className="grid grid-cols-3 gap-3">
                   <div className="rounded-md border border-border bg-muted/30 p-3">
                     <div className="text-[11px] text-muted-foreground">Avg RTT</div>
-                    <div className="mt-0.5 font-mono text-lg font-bold text-cyan-300">
+                    <div className="mt-0.5 font-mono text-lg font-bold text-cyan-700 dark:text-cyan-300">
                       {probeResult.avg_rtt_ms.toFixed(2)} ms
                     </div>
                   </div>
                   <div className="rounded-md border border-border bg-muted/30 p-3">
                     <div className="text-[11px] text-muted-foreground">Throughput</div>
-                    <div className="mt-0.5 font-mono text-lg font-bold text-emerald-400">
+                    <div className="mt-0.5 font-mono text-lg font-bold text-emerald-700 dark:text-emerald-400">
                       {formatNumber(Math.round(probeResult.ops_per_sec))} ops/s
                     </div>
                   </div>
@@ -403,13 +403,13 @@ export default function BenchmarkWorkspace() {
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div className="rounded-md border border-border bg-muted/30 p-3">
                     <div className="text-[11px] text-muted-foreground">Throughput</div>
-                    <div className="mt-0.5 font-mono text-lg font-bold text-emerald-400">
+                    <div className="mt-0.5 font-mono text-lg font-bold text-emerald-700 dark:text-emerald-400">
                       {formatNumber(Math.round(cmdResult.ops_per_sec))} ops/s
                     </div>
                   </div>
                   <div className="rounded-md border border-border bg-muted/30 p-3">
                     <div className="text-[11px] text-muted-foreground">Avg Latency</div>
-                    <div className="mt-0.5 font-mono text-lg font-bold text-cyan-300">
+                    <div className="mt-0.5 font-mono text-lg font-bold text-cyan-700 dark:text-cyan-300">
                       {cmdResult.avg_latency_ms.toFixed(2)} ms
                     </div>
                   </div>
@@ -512,7 +512,7 @@ export default function BenchmarkWorkspace() {
             {luaResult ? (
               <div className="space-y-3">
                 {luaResult.atomicity_warning && luaResult.warning_message ? (
-                  <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-300">
+                  <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-300">
                     <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                     <span>{luaResult.warning_message}</span>
                   </div>
@@ -526,7 +526,7 @@ export default function BenchmarkWorkspace() {
                   </div>
                   <div className="rounded-md border border-border bg-muted/30 p-3">
                     <div className="text-[11px] text-muted-foreground">Server Time</div>
-                    <div className="mt-0.5 font-mono text-base font-bold text-cyan-300">
+                    <div className="mt-0.5 font-mono text-base font-bold text-cyan-700 dark:text-cyan-300">
                       {luaResult.server_duration_ms.toFixed(2)} ms
                     </div>
                   </div>
@@ -605,10 +605,10 @@ export default function BenchmarkWorkspace() {
                           <tr key={n.node} className="hover:bg-muted/30">
                             <td className="px-3 py-2 text-foreground">{n.node}</td>
                             <td className="px-3 py-2 text-muted-foreground">{n.role}</td>
-                            <td className="px-3 py-2 text-right text-emerald-400">
+                            <td className="px-3 py-2 text-right text-emerald-700 dark:text-emerald-400">
                               {formatNumber(Math.round(n.ops_per_sec))}
                             </td>
-                            <td className="px-3 py-2 text-right text-cyan-300">
+                            <td className="px-3 py-2 text-right text-cyan-700 dark:text-cyan-300">
                               {n.avg_latency_ms.toFixed(2)}
                             </td>
                             <td className="px-3 py-2 text-right text-foreground">

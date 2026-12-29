@@ -192,7 +192,7 @@ export default function SlowlogWorkspace() {
               onClick={() => setHorizon(h.id)}
               className={`rounded px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                 horizon === h.id
-                  ? 'bg-cyan-500/20 text-cyan-300 ring-1 ring-cyan-500/40'
+                  ? 'bg-cyan-500/15 text-cyan-700 ring-1 ring-cyan-500/40 dark:bg-cyan-500/20 dark:text-cyan-300'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -247,7 +247,7 @@ export default function SlowlogWorkspace() {
         <Button
           size="sm"
           variant="outline"
-          className="border-red-500/30 text-red-300 hover:border-red-500/50 hover:bg-red-500/15 hover:text-red-200"
+          className="border-red-500/30 text-red-700 hover:border-red-500/50 hover:bg-red-500/15 hover:text-red-800 dark:text-red-300 dark:hover:text-red-200"
           disabled={isReadOnly}
           onClick={() => setResetOpen(true)}
         >
@@ -306,7 +306,7 @@ export default function SlowlogWorkspace() {
                   <td className="px-3 py-2 text-muted-foreground">#{entry.id}</td>
                   <td className="px-3 py-2">
                     <div className="text-[11px] text-foreground">{entry.time_str}</div>
-                    <div className="text-[10px] text-cyan-400">
+                    <div className="text-[10px] text-cyan-700 dark:text-cyan-400">
                       {formatRelativeTime(entry.timestamp)}
                     </div>
                   </td>
@@ -387,7 +387,7 @@ export default function SlowlogWorkspace() {
 
                 {luaInfo ? (
                   <div className="space-y-2 rounded-md border border-cyan-500/30 bg-cyan-500/5 p-3">
-                    <div className="flex items-center justify-between text-xs font-semibold text-cyan-300">
+                    <div className="flex items-center justify-between text-xs font-semibold text-cyan-700 dark:text-cyan-300">
                       <span>Lua Script Zoom ({luaInfo.verb})</span>
                       <Badge variant="outline" className="font-mono text-[10px]">
                         KEYS: {luaInfo.keys.length} · ARGV: {luaInfo.argv.length}

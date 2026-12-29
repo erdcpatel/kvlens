@@ -1,5 +1,5 @@
 import { AlertTriangle, Loader2, Search, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -44,6 +44,14 @@ export function BulkDeleteDialog({ open, onOpenChange }: BulkDeleteDialogProps) 
   const [confirmCount, setConfirmCount] = useState('');
   const [confirmEnv, setConfirmEnv] = useState('');
   const [executing, setExecuting] = useState(false);
+
+  // Reset dry-run & confirmation state if the active connection switches
+  useEffect(() => {
+    void activeConnectionId;
+    setDryRun(null);
+    setConfirmCount('');
+    setConfirmEnv('');
+  }, [activeConnectionId]);
 
   const handleClose = (nextOpen: boolean) => {
     if (!nextOpen) {
@@ -112,7 +120,7 @@ export function BulkDeleteDialog({ open, onOpenChange }: BulkDeleteDialogProps) 
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="max-w-lg" data-testid="bulk-delete-dialog">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-red-400">
+          <DialogTitle className="flex items-center gap-2 text-red-700 dark:text-red-400">
             <AlertTriangle className="size-4" />
             <span>Bulk Delete Keys (Non-Blocking UNLINK)</span>
           </DialogTitle>
@@ -184,6 +192,22 @@ export function BulkDeleteDialog({ open, onOpenChange }: BulkDeleteDialogProps) 
                   {formatNumber(dryRun.data.matched_count)}
                 </Badge>
               </div>
+
+              {dryRun.data.per_node_counts &&
+              Object.keys(dryRun.data.per_node_counts).length > 0 ? (
+                <div className="space-y-1" data-testid="bulk-per-node-counts">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Per-Node Breakdown
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {Object.entries(dryRun.data.per_node_counts).map(([node, count]) => (
+                      <Badge key={node} variant="purple" className="font-mono text-[10px]">
+                        {node}: {formatNumber(count)}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
 
               {dryRun.data.sample_keys && dryRun.data.sample_keys.length > 0 ? (
                 <div className="flex flex-wrap gap-1">

@@ -198,7 +198,7 @@ export function HashViewer({ keyName, initialValue, totalFields }: HashViewerPro
           <tbody>
             {entries.map(([field, val]) => (
               <tr key={field} className="border-b border-border/50 hover:bg-accent/30">
-                <td className="break-all px-3 py-2 font-mono font-medium text-purple-300">
+                <td className="break-all px-3 py-2 font-mono font-medium text-purple-700 dark:text-purple-300">
                   {field}
                 </td>
                 <td className="break-all px-3 py-2 font-mono text-foreground">{val}</td>

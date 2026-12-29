@@ -36,7 +36,7 @@ export function CopyButton({
       variant={variant}
       size={label ? 'sm' : size}
       onClick={handleCopy}
-      className={cn(copied && 'text-emerald-400', className)}
+      className={cn(copied && 'text-emerald-600 dark:text-emerald-400', className)}
       aria-label={label || 'Copy to clipboard'}
       {...props}
     >

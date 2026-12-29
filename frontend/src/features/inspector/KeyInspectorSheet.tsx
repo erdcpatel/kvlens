@@ -333,7 +333,9 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
                 return (
                   <tr key={`${idx}-${member.slice(0, 24)}`} className="border-b border-border/50">
                     <td className="break-all px-3 py-2 font-mono text-foreground">{member}</td>
-                    <td className="px-3 py-2 text-right font-mono text-amber-300">{score}</td>
+                    <td className="px-3 py-2 text-right font-mono text-amber-700 dark:text-amber-300">
+                      {score}
+                    </td>
                   </tr>
                 );
               })}

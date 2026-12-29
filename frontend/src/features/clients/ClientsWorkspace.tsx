@@ -199,13 +199,13 @@ export default function ClientsWorkspace() {
                     <span className="text-foreground">{c.age_human}</span>
                     <span className="text-muted-foreground"> / {c.idle_human}</span>
                   </td>
-                  <td className="px-3 py-2 text-cyan-300">{c.cmd || '—'}</td>
+                  <td className="px-3 py-2 text-cyan-700 dark:text-cyan-300">{c.cmd || '—'}</td>
                   <td className="px-3 py-2 text-muted-foreground">{c.flags || '—'}</td>
                   <td className="px-3 py-2 text-right">
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-7 px-2 text-red-400 hover:text-red-300"
+                      className="h-7 px-2 text-red-700 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
                       disabled={isReadOnly || c.is_current_app}
                       title={
                         c.is_current_app
@@ -230,7 +230,7 @@ export default function ClientsWorkspace() {
       <AlertDialog open={killTarget !== null} onOpenChange={(o) => !o && setKillTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2 text-red-400">
+            <AlertDialogTitle className="flex items-center gap-2 text-red-700 dark:text-red-400">
               <ShieldAlert className="size-4" />
               <span>Kill Connected Client?</span>
             </AlertDialogTitle>

@@ -236,7 +236,7 @@ export function CreateKeyDialog() {
                     onClick={() => setTtl(preset.val)}
                     className={`rounded border px-1.5 py-0.5 font-mono text-[10px] transition-colors cursor-pointer ${
                       ttl === preset.val
-                        ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                        ? 'border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-300'
                         : 'border-border bg-muted/40 text-muted-foreground hover:text-foreground'
                     }`}
                   >

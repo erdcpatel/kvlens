@@ -116,11 +116,6 @@ app.add_middleware(
 # Gzip Compression for payloads >= 1KB (85-90% bandwidth reduction for keyspace JSON)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
-# Static assets
-STATIC_DIR = Path(__file__).resolve().parent / "static"
-STATIC_DIR.mkdir(parents=True, exist_ok=True)
-app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-
 # Include API Routers
 app.include_router(connections.router)
 app.include_router(keys.router)
@@ -137,7 +132,6 @@ if DIST_DIR.exists() and (DIST_DIR / "index.html").exists():
     if hasattr(app, "frontend"):
         app.frontend("/", directory=str(DIST_DIR), fallback="index.html")
     else:
-        from fastapi.staticfiles import StaticFiles
         from fastapi.responses import FileResponse
 
         assets_dir = DIST_DIR / "assets"

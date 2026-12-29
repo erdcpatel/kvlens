@@ -158,22 +158,12 @@ async def delete_connection_by_id(conn_id: str):
     if not target:
         raise HTTPException(status_code=404, detail="Connection not found")
 
-    is_active = target.get("is_active", False)
+    # disconnect_connection atomically closes this client under the manager lock
+    # and never auto-dials an offline/disconnected fallback connection.
     await redis_manager.disconnect_connection(conn_id)
     success = delete_connection(conn_id)
     if not success:
         raise HTTPException(status_code=500, detail="Failed to delete connection")
-
-    if is_active:
-        # If deleted active connection, try activating another existing connection
-        remaining = list_connections()
-        if remaining:
-            try:
-                await redis_manager.activate_connection(remaining[0]["id"])
-            except Exception as e:
-                logger.warning(f"Activating fallback connection '{remaining[0]['id']}' failed: {e}")
-        else:
-            await redis_manager.close()
 
     return {"success": True, "message": "Connection deleted"}
 

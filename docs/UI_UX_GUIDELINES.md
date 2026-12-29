@@ -90,20 +90,18 @@ When adding new keyspace controls, place them in the appropriate dedicated bar:
 ### A. Separation of Workspace Tabs, Slide-Over Drawers vs Dialog Modals
 
 1. **Analytical & Diagnostic Studios (Workspace Tabs)**:
-   - Deep diagnostic surfaces (**Keys Browser**, **Benchmark Studio**, **Memory & BigKeys Studio**, **Slowlog Profiler**, **Cluster Topology Map**, **Connected Clients**) are rendered as full-surface workspace tabs (`.ws-tab-pane`) rather than stacked popup dialogs.
-   - Tabs are toggled via the top navbar navigation pills (`.ws-tab-btn`) with active indicators.
-   - Switching between tabs preserves scroll state, search filters, and loaded results without refetching unnecessarily.
-   - **No `[x Esc]` Buttons on Tabs**: Workspace tabs are persistent surfaces navigated via tab pills. Do not place close buttons on tabs.
-   - **Telemetry Single Source of Truth**: Never duplicate high-level numeric count badges on navigation tabs or inner H1 headers. The global top navbar vitals capsule is the authoritative single source of truth for high-level telemetry, eliminating state drift.
+   - Deep diagnostic surfaces (**Keys Browser**, **Pub/Sub Studio**, **Slowlog Profiler**, **Memory & BigKeys Studio**, **Benchmark Studio**, **Connected Clients**, **Cluster Topology**) are rendered as full-surface React workspace views via `TopNavbar.tsx` (primary tabs + Diagnostics menu) with `React.lazy` code splitting.
+   - Switching between tabs preserves active workspace context while cluster switches reset diagnostic panes to `<ClusterPromptCard />` (Rule 6).
+   - **No Close Buttons on Tabs**: Workspace tabs are persistent surfaces navigated via top navigation tabs or the Command Palette (`Cmd/Ctrl+K`).
+   - **Telemetry Single Source of Truth**: Never duplicate high-level numeric count badges on navigation tabs or inner H1 headers. The global bottom `StatusBar` (`vitals-capsule`) is the authoritative single source of truth for telemetry.
 
-2. **Key Inspector Slide-Over Drawer**:
-   - Key inspection (`#keyDetailModal`) uses a sleek glassmorphic slide-over drawer sliding in from the right edge (`width: 720px; max-width: 88vw; height: 100vh`).
-   - The drawer uses a subtle transparent backdrop blur, keeping the keys table behind it visible and clickable so operators can rapidly inspect different keys without opening and closing modals repeatedly.
-   - Dismissible via the header close button, `Escape` key, or clicking the backdrop area.
+2. **Key Inspector (Layout 1 Split-Pane & Slide-Over Sheet)**:
+   - Key inspection (`KeyInspectorSheet.tsx`) renders as an inline split-pane beside the keys table/tree on desktop (`KeysWorkspace.tsx`) and as a right slide-over `<Sheet />` when opened from diagnostic workspaces (e.g. Memory BigKeys).
+   - Dismissible via the header close button or `Escape` key.
 
-3. **Ephemeral Dialog Modals**:
-   - Short-lived dialog interactions (Connection Configuration, Add Connection, Bulk Delete, Export Dialog, Deep Scan Safety Warning) use centered backdrop dialog modals (`.modal-backdrop` + `.modal-card`).
-   - Must dismiss smoothly on `Escape` key and backdrop click.
+3. **Ephemeral Dialog Modals & Dual-Theme WCAG Contrast**:
+   - Short-lived dialog interactions (Connection Form, Bulk Delete with per-node cluster breakdown, Export Keys, Namespace & Hygiene Studio, Deep Scan Safety Warning, Command Zoom) use Radix/shadcn `<Dialog />` and `<AlertDialog />`.
+   - **Obsidian Craft (dark) & Daylight Paper (light) WCAG AA/AAA Rule**: Never use unpaired light-pastel Tailwind text classes (`text-emerald-400`, `text-cyan-300`, `text-amber-300`, `text-purple-200`, `text-red-300`). Always pair with a WCAG AA/AAA light-mode shade (`text-*-700 dark:text-*-300/400` or `text-amber-800 dark:text-amber-300`).
 
 ### B. Memory Studio: TTL Horizon & Leak Audit Standards
 
@@ -321,8 +319,8 @@ When Read-Only mode is active (globally via `APP_READONLY=true` or per-connectio
    - Large namespace folders cap direct child keys rendered in the DOM to 200 per folder.
    - Folders exceeding 200 direct keys render an ergonomic `[Show next X keys (Y remaining)]` toggle button (`.btn-tree-show-more`), completely preventing main-thread DOM lockups on 10,000+ key namespaces.
 7. **Surgical Deletion & Modal Layering**:
-   - Single-key deletions from the table or Slide-Over inspector drawer surgically splice `state.keysTableRows` and `state.loadedKeysSet`, decrement counters, and re-render without reloading the keyspace.
-   - Dialog confirmation backdrops (`.modal-backdrop`) use `z-index: 1100` to layer smoothly above the Slide-Over drawer (`#keyDetailModal`, `z-index: 1050`).
+   - Single-key deletions from the table or Key Inspector surgically splice the deleted key from `useKeysStore` without reloading the keyspace.
+   - Radix `<Dialog />` and `<AlertDialog />` overlays use `z-[1100]` and content uses `z-[1110]` to layer cleanly above `<Sheet />` (`z-[1050]`).
 
 ---
 
@@ -331,16 +329,17 @@ When Read-Only mode is active (globally via `APP_READONLY=true` or per-connectio
 Before opening any Pull Request or committing changes, verify and complete this checklist:
 
 ```markdown
-- [ ] 1. Frontend Build: Run `cd frontend && npm run build` (0 errors, dist generated; `dist/` is gitignored).
-- [ ] 2. Backend Automated Tests: Run `PYTHONPATH=. pytest tests/` (All 120+ tests must pass).
-- [ ] 3. Playwright E2E Tests: Run `cd frontend && npx playwright test` (All 27+ tests must pass).
-- [ ] 4. Documentation & Skills Synchronization:
+- [ ] 1. Frontend Checks & Build: `cd frontend && npm run typecheck && npm run lint && npm test && npm run build` (0 errors; `frontend/dist/` is gitignored).
+- [ ] 2. Backend Automated Tests: `pytest -q` (135+ tests must pass; `pythonpath = ["backend"]` configured in `pyproject.toml`).
+- [ ] 3. Playwright E2E Tests: `cd frontend && npm run test:e2e` (All standalone + live 6-node cluster E2E specs must pass).
+- [ ] 4. Packaging Check (for release PRs): `python -m build && twine check dist/*`.
+- [ ] 5. Documentation & Skills Synchronization:
       - [ ] `AGENTS.md` updated with any new architecture rules, flags, or modules.
       - [ ] `.agents/skills/redis-insight-dev/SKILL.md` updated with new runbooks or APIs.
       - [ ] `docs/UI_UX_GUIDELINES.md` updated with new UI components, styles, or patterns.
-      - [ ] `README.md` updated if new configuration variables, endpoints, or features were introduced.
+      - [ ] `README.md` updated if new configuration variables, CLI flags, or features were introduced.
       - [ ] `docs/LOCAL_TESTING.md` updated if local test prerequisites or commands changed.
-- [ ] 5. Git Branch Protection:
+- [ ] 6. Git Branch Protection:
       - [ ] Confirm active branch is NOT `main` (`git branch --show-current`).
       - [ ] Push to feature branch and open PR via `gh pr create`.
 ```

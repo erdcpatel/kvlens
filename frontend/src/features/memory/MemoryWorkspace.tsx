@@ -236,7 +236,7 @@ export default function MemoryWorkspace() {
           <Card>
             <CardContent className="p-3">
               <div className="text-[11px] text-muted-foreground">Cache Hit Ratio</div>
-              <div className="mt-1 font-mono text-lg font-bold text-emerald-400">
+              <div className="mt-1 font-mono text-lg font-bold text-emerald-700 dark:text-emerald-400">
                 {overview.hit_ratio_percent.toFixed(1)}%
               </div>
               <div className="text-[10px] text-muted-foreground">
@@ -267,7 +267,7 @@ export default function MemoryWorkspace() {
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-sm">
-            <Flame className="size-4 text-amber-400" />
+            <Flame className="size-4 text-amber-600 dark:text-amber-400" />
             <span>BigKeys & TTL Expiry Horizon Profiler</span>
           </CardTitle>
         </CardHeader>
@@ -360,7 +360,9 @@ export default function MemoryWorkspace() {
               </CardHeader>
               <CardContent className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3">
-                  <div className="text-[11px] text-amber-300">Persistent (No TTL)</div>
+                  <div className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                    Persistent (No TTL)
+                  </div>
                   <div className="mt-1 font-mono text-base font-bold text-foreground">
                     {analysis.ttl_forecast.persistent_memory_human}
                   </div>
@@ -445,7 +447,7 @@ export default function MemoryWorkspace() {
                         key={rec}
                         className="flex items-start gap-2 rounded-md border border-border bg-muted/30 p-2"
                       >
-                        <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-400" />
+                        <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
                         <span>{rec}</span>
                       </li>
                     ))}
@@ -484,7 +486,7 @@ export default function MemoryWorkspace() {
                             {bk.type}
                           </Badge>
                         </td>
-                        <td className="px-3 py-2 text-right font-semibold text-amber-300">
+                        <td className="px-3 py-2 text-right font-semibold text-amber-700 dark:text-amber-300">
                           {bk.memory_human}
                         </td>
                         <td className="px-3 py-2 text-right text-muted-foreground">

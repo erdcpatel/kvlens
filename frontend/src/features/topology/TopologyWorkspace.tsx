@@ -94,7 +94,7 @@ export default function TopologyWorkspace() {
               }
               className={
                 topology.cluster_state === 'standalone'
-                  ? 'border-sky-500/30 bg-sky-500/15 text-[10px] uppercase text-sky-300'
+                  ? 'border-sky-500/30 bg-sky-500/15 text-[10px] uppercase text-sky-700 dark:text-sky-300'
                   : 'text-[10px] uppercase'
               }
             >
@@ -127,7 +127,7 @@ export default function TopologyWorkspace() {
             <Card>
               <CardContent className="p-3">
                 <div className="text-[11px] text-muted-foreground">Masters</div>
-                <div className="mt-1 font-mono text-lg font-bold text-emerald-400">
+                <div className="mt-1 font-mono text-lg font-bold text-emerald-700 dark:text-emerald-400">
                   {formatNumber(topology.masters_count)}
                 </div>
               </CardContent>
@@ -135,7 +135,7 @@ export default function TopologyWorkspace() {
             <Card>
               <CardContent className="p-3">
                 <div className="text-[11px] text-muted-foreground">Replicas</div>
-                <div className="mt-1 font-mono text-lg font-bold text-cyan-400">
+                <div className="mt-1 font-mono text-lg font-bold text-cyan-700 dark:text-cyan-400">
                   {formatNumber(topology.replicas_count)}
                 </div>
               </CardContent>
@@ -203,7 +203,7 @@ export default function TopologyWorkspace() {
                         <td className="px-3 py-2 text-right text-foreground">
                           {formatNumber(node.slot_count)}
                         </td>
-                        <td className="px-3 py-2 text-right text-cyan-300">
+                        <td className="px-3 py-2 text-right text-cyan-700 dark:text-cyan-300">
                           {node.keys !== null && node.keys !== undefined
                             ? formatNumber(node.keys)
                             : '—'}

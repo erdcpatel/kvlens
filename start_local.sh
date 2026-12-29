@@ -48,15 +48,15 @@ echo ""
 echo "==> Step 3/4: Cleaning Connections Database..."
 PYTHONPATH="$ROOT_DIR/backend" $PYTHON_BIN -c "
 import sqlite3
-from app.db import init_db
+from app.db import DB_PATH, init_db
 from app.config_loader import sync_connections_from_config
 
-conn = sqlite3.connect('connections.db')
+init_db()
+conn = sqlite3.connect(str(DB_PATH))
 conn.execute('DELETE FROM connections')
 conn.commit()
 conn.close()
 
-init_db()
 res = sync_connections_from_config()
 print(f'    ✓ {res.get(\"message\", \"Connections synced from config/connections.yaml\")}')
 "

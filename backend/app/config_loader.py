@@ -38,8 +38,16 @@ CONFIG_SEARCH_PATHS = [
 
 def load_env_file() -> None:
     """Load key-value pairs from .env file into os.environ if present."""
-    for root in _resolve_app_roots():
-        env_path = root / ".env"
+    candidates = [root / ".env" for root in _resolve_app_roots()]
+    explicit_cfg = os.environ.get("REDIS_CONNECTIONS_FILE")
+    if explicit_cfg:
+        candidates.insert(0, Path(explicit_cfg).expanduser().resolve().parent / ".env")
+
+    seen = set()
+    for env_path in candidates:
+        if env_path in seen:
+            continue
+        seen.add(env_path)
         if env_path.exists() and env_path.is_file():
             try:
                 for line in env_path.read_text(encoding="utf-8").splitlines():
@@ -99,10 +107,13 @@ def expand_env_vars(val: Any) -> Any:
 
 
 def find_config_file(custom_path: Optional[str] = None) -> Optional[Path]:
-    if custom_path:
-        p = Path(custom_path)
+    explicit = custom_path or os.environ.get("REDIS_CONNECTIONS_FILE")
+    if explicit:
+        p = Path(explicit).expanduser()
         if p.exists() and p.is_file():
             return p
+        logger.warning(f"Configured connections file not found: {explicit}")
+        return None
     for p in CONFIG_SEARCH_PATHS:
         if p.exists() and p.is_file():
             return p

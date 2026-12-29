@@ -170,5 +170,5 @@ def test_client_name_identification(client):
         clients_list = resp.json()
         assert isinstance(clients_list, list)
         has_self = any(c.get("is_current_app") is True for c in clients_list)
-        # We connected via client fixture with redisinsight-py
+        # We connected via client fixture with kvlens
         assert isinstance(has_self, bool)

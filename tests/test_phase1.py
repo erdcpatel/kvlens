@@ -106,7 +106,7 @@ def test_api_status_and_keys():
 def test_ui_index_page():
     response = client.get("/")
     assert response.status_code == 200
-    assert "Redis Insight" in response.text
+    assert "KVLens" in response.text
 
 
 
@@ -130,7 +130,7 @@ def test_spa_frontend_serving():
     """Verify single standard SPA frontend is served at /."""
     resp = client.get("/")
     assert resp.status_code == 200
-    assert "Redis Insight" in resp.text
+    assert "KVLens" in resp.text
 
 
 

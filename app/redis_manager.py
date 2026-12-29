@@ -199,7 +199,7 @@ class RedisManager:
                 username=username,
                 password=password,
                 ssl=use_tls,
-                client_name="redisinsight-py",
+                client_name="kvlens",
                 decode_responses=True,
                 encoding="utf-8",
                 encoding_errors="replace",
@@ -214,7 +214,7 @@ class RedisManager:
                 username=username,
                 password=password,
                 ssl=use_tls,
-                client_name="redisinsight-py",
+                client_name="kvlens",
                 decode_responses=True,
                 encoding="utf-8",
                 encoding_errors="replace",
@@ -1675,7 +1675,7 @@ class RedisManager:
             age_sec = int(c.get("age", 0))
             idle_sec = int(c.get("idle", 0))
             c_name = c.get("name") or ""
-            is_self = c_name == "redisinsight-py" or c_name.startswith("redisinsight")
+            is_self = c_name == "kvlens" or c_name.startswith("kvlens")
 
             parsed_clients.append({
                 "id": str(c.get("id", "")),

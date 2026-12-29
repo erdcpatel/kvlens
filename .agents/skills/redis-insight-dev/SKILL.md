@@ -15,47 +15,39 @@ This skill provides comprehensive instructions, code patterns, architectural ref
 
 ## 1. System Architecture & Component Roles
 
-### Backend (`app/`)
-- **`app/main.py`**:
+### Backend (`backend/app/`)
+- **`backend/app/main.py`**:
   - FastAPI application entrypoint.
-  - Registers REST routers (`/api/connections`, `/api/keys`, `/api/cluster`, etc.).
-  - Mounts compiled frontend static files from `dist/` (built via `npm run build`; gitignored) and serves fallback.
+  - Registers REST routers (`/api/connections`, `/api/keys`, `/api/benchmark`, `/api/pubsub`).
+  - Mounts compiled frontend static files from `frontend/dist/` (dev) or packaged `app/dist/` (wheel) with `GZipMiddleware`.
   - Configures CORS and application lifecycle events (`startup` / `shutdown`).
-- **`app/redis_manager.py`**:
-  - Central manager for all Redis connections.
-  - Implements connection pool caching keyed by `connection_id`.
-  - Distinguishes between standalone connections (`aioredis.Redis`) and cluster connections (`redis.asyncio.cluster.RedisCluster`).
+- **`backend/app/redis_manager.py`**:
+  - Central manager for all Redis connections (`aioredis.Redis` and `redis.asyncio.cluster.RedisCluster`).
   - Sets `client_name="redisinsight-py"` on every connection.
   - Enforces non-blocking operations: cursor-based `SCAN` with `asyncio.Semaphore(25)`, batch `UNLINK`, and `MEMORY USAGE` analysis.
-- **`app/models.py`**:
-  - Pydantic v2 schemas for connection configs, key inspection, bulk delete requests, slowlog records, benchmark results, and memory analysis (including `TtlHorizonBucket`, `TtlLeakNamespace`, `TtlForecastAnalysis`).
-- **`app/db.py`**:
-  - SQLite database abstraction (`connections.db`).
-  - Automatic encryption and decryption of Redis passwords using Fernet (AES-128-CBC) with key stored in `.secret.key`.
-- **`app/config_loader.py`**:
-  - Parses `config/connections.yaml` and synchronizes static connection definitions into SQLite on application startup.
-- **`app/routers/`**:
-  - `connections.py`: CRUD for connections, health checks, cluster topology, keyspace overview, connected clients, and slowlog.
-  - `keys.py`: Key pattern search, cursor scanning, single/bulk key deletion, TTL updates, hash/list pagination, and CSV/TXT key exports.
+- **`backend/app/models.py`**:
+  - Pydantic v2 schemas for connection configs, key inspection, bulk delete requests, slowlog records, benchmark results, and memory analysis.
+- **`backend/app/db.py` & `backend/app/config_loader.py`**:
+  - SQLite database (`connections.db`) with Fernet password encryption (`.secret.key`) and `config/connections.yaml` sync.
+- **`backend/app/routers/`**:
+  - `connections.py`, `keys.py`, `benchmark.py`, `pubsub.py`.
 
-### Frontend (`frontend/src/`)
-- **`frontend/src/main.js`**:
-  - Application initialization and bootstrap.
-  - DOM event listeners for top navigation tabs (`.ws-tab-btn`), sidebar interactions, and modals.
-  - Coordinates between specialized modules.
-- **`frontend/src/modules/`**:
-  - **`state.js`**: Central shared state (`activeConnection`, `readOnlyMode`, `connectedClusters`, `activeTab`, `treeFolderPageLimits`).
-  - **`keys.js`**: Flat Table & Virtual Folder Tree rendering, multi-delimiter tokenization, delimiter chip bar, custom delimiter popover, TTL filter selector, sticky table headers (`position: sticky; top: 0`), dynamic tbody spacers, folder child key pagination (200 keys/folder cap), surgical deletion (`removeKeySurgically(keyName)`), and row-level key inspection.
-  - **`inspector.js`**: Slide-Over right drawer key inspector (`#keyDetailModal`, `z-index: 1050`), field-level editing/pagination, and drawer-level key deletion with surgical row removal (`registerInspectorKeyDeleted`).
-  - **`memory.js`**: Memory overview, BigKeys leaderboard, TTL Expiry Horizon cards & stacked progress bar, Persistent Keys Leak Audit table, and Deep Scan Safety Modal gate.
-  - **`benchmark.js`**: 4-level diagnostic benchmark engine (Level 1 Probe, Level 2 Commands, Level 3 Lua Sandbox, Level 4 Cluster Matrix).
-  - **`clients.js`**: Connected clients table, search filter, `[THIS APP]` badge highlighting, and client kill action.
-  - **`slowlog.js`**: Slowlog fetching across cluster shards, latency badges, time horizon filtering (`All`, `5m`, `15m`, `1h`, `24h`), relative time tags, slowlog export (JSON & CSV), command zoom detail modal with Lua script inspector, and slowlog reset.
-  - **`topology.js`**: Cluster node discovery table, master/replica hierarchy, slot allocation, and keyspace node distribution.
-  - **`actions.js`**: Export modal logic (CSV/TXT with TTL filtering), bulk delete two-stage safety gate, centered dialog confirmation modals (`z-index: 1100`), and single key delete confirmations.
-  - **`toast.js`**: Glassmorphic non-blocking toast notifications (`showToast`), resilient `copyToClipboard` with fallback, and in-place feedback helpers.
-- **`frontend/src/style.css`**:
-  - Modern dark glassmorphic styling, responsive grid, compact toolbar layouts (`.keys-actions-bar`, flush `.ttl-filter-control-wrap`), sticky table headers (`.data-table thead th`), tab pane layouts, animations, and typography.
+### Frontend (`frontend/src/`) — React 19 + TypeScript + Tailwind v4 + shadcn/ui
+- **`frontend/src/lib/`**:
+  - `api-client.ts`: Typed HTTP wrapper injecting `X-Connection-ID`, registering `AbortController`s with `connection-lifecycle.ts`, and discarding stale cross-cluster responses (`dropIfStale: true`).
+  - `api-types.ts`: Generated from FastAPI OpenAPI via `npm run gen:api` (`openapi-typescript`).
+  - `ws-types.ts`: Typed Pub/Sub WebSocket client & server frames.
+  - `connection-lifecycle.ts`: Single `connId`-scoped registry for in-flight `AbortController`s and live `WebSocket`s (`abortByTag`, `teardownConnection`, `registerWebSocket`).
+  - `format.ts`, `matchers.ts`, `utils.ts`: Formatting helpers & local regex/glob/substring matcher.
+- **`frontend/src/stores/`**:
+  - `connection-store.ts`: Connections CRUD, active connection switching (triggers `teardownConnection`), global vitals polling, and discovery.
+  - `ui-store.ts`: Active workspace tab, sidebar collapse, theme toggle, Command Palette state, and active inspector/create dialogs.
+- **`frontend/src/features/`**:
+  - `layout/`: `AppShell`, `TopNavbar` (global vitals capsule + Diagnostics dropdown), `Sidebar`, `CommandPalette` (`Cmd/Ctrl+K`).
+  - `connections/`: `ConnectionList`, `ConnectionCard`, `ConnectionFormDialog` (with Cluster Auto-Discovery & Test Connection).
+  - `keys/`: `KeysWorkspace`, `KeysToolbar`, `KeysTable` (`@tanstack/react-virtual`), `KeysTree` (multi-delimiter tree with 200-cap pagination), `keys-worker.ts` (Web Worker), `NamespaceHygieneDialog`, `SelectionActionBar`, `ExportKeysDialog`, `BulkDeleteDialog`.
+  - `inspector/`: `KeyInspectorSheet` (Slide-Over Sheet), `HashViewer` (`HSCAN` pagination), `StreamViewer` (ms timestamps + live filter), `CreateKeyDialog` (create & duplicate).
+  - `memory/`, `slowlog/`, `clients/`, `topology/`, `benchmark/`, `pubsub/`: Lazy-loaded diagnostic workspaces guarded by `ClusterPromptCard` (Rule 6).
 
 
 ---
@@ -95,28 +87,22 @@ async def delete_key(
 ```
 
 ### D. Cluster Switching Lifecycle & Zero Auto-Command Firing
-- When a user switches to another cluster:
-  - **ONLY** the landing screen (Keys Browser) automatically refreshes keys.
-  - All diagnostic tabs (**Memory Studio**, **Benchmark Studio**, **Slowlog Profiler**, **Connected Clients**, **Cluster Topology**) **MUST NEVER** automatically fire background Redis queries or scans.
-  - Every diagnostic module must export a `reset<Feature>State(conn)` and a `render<Feature>ClusterPrompt(conn)` function registered with `registerClusterSwitchedCallback`.
-  - When invoked, reset any active in-flight requests, clear cached tables/metrics, and render an explicit prompt card displaying the newly active cluster's identity.
-  - To prevent Frankenstein views caused by network race conditions, every async response handler must verify:
-    ```javascript
-    if (state.selectedConnectionId !== targetConnId) {
-      console.warn("Discarding response for switched cluster:", targetConnId);
-      return;
-    }
-    ```
+- When a user switches to another cluster (`useConnectionStore.getState().selectConnection(id)`):
+  - `teardownConnection(previousConnId)` in `frontend/src/lib/connection-lifecycle.ts` immediately aborts all in-flight `AbortController`s and closes any open Pub/Sub `WebSocket` for the previous cluster.
+  - **ONLY** the landing screen (Keys Browser) automatically scans keys.
+  - All diagnostic workspaces (**Memory Studio**, **Benchmark Studio**, **Slowlog Profiler**, **Connected Clients**, **Cluster Topology**, **Pub/Sub Studio**) reset local state in a `useEffect([activeConnectionId])` hook and render `<ClusterPromptCard />` until the user explicitly clicks the action button.
+  - All API requests pass `{ connId: activeConnectionId, dropIfStale: true, tag }` to `apiClient`, which automatically drops out-of-order responses from a previous cluster.
 
-### E. In-Flight Scan Cancellation via AbortController
-- Keyspace analysis and memory profiling operations can take several seconds across large clusters.
-- Always initialize an `AbortController` before triggering network requests:
-  ```javascript
-  if (activeMemoryAnalysisAbortController) {
-    try { activeMemoryAnalysisAbortController.abort(); } catch (_) {}
-  }
-  activeMemoryAnalysisAbortController = new AbortController();
-  const currentSignal = activeMemoryAnalysisAbortController.signal;
+### E. In-Flight Scan Cancellation via `connection-lifecycle.ts`
+- Pass a `tag` (e.g. `'memory-scan'`) to `apiClient.post(...)`, and call `abortByTag('memory-scan')` from the UI's visible **Cancel Scan** button:
+  ```ts
+  const res = await apiClient.post<MemoryAnalysisResponse>('/api/memory/analyze', payload, {
+    connId: activeConnectionId,
+    dropIfStale: true,
+    tag: 'memory-scan',
+  });
+  // Cancel button handler:
+  abortByTag('memory-scan');
   ```
 - Pass `signal: currentSignal` in `fetch(url, { signal })`.
 - Catch `AbortError` explicitly and restore safe state without displaying error modals:

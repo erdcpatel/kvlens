@@ -6,43 +6,45 @@ Welcome to the **RedisInsight Python** codebase. This document outlines core arc
 
 ## 1. Project Overview & Architecture
 
-RedisInsight Python is a lightweight, responsive Redis management and observability suite built with:
-- **Backend**: Python 3.10+ with **FastAPI**, **AsyncIO**, and `redis-py` (supporting standalone `aioredis.Redis` and `redis.asyncio.cluster.RedisCluster`).
+RedisInsight Python (KVLens) is a lightweight, responsive Redis management and observability suite built with:
+- **Backend**: Python 3.10+ with **FastAPI**, **AsyncIO**, and `redis-py` (supporting standalone `aioredis.Redis` and `redis.asyncio.cluster.RedisCluster`) under `backend/app/`.
 - **Data Persistence**: Local SQLite database (`connections.db`) with Fernet (AES-128-CBC) password encryption, alongside declarative YAML configuration (`config/connections.yaml`).
-- **Frontend**: Modular Vanilla JavaScript (ES modules) bundled via **Vite** into `dist/` with a high-density, glassmorphic dark theme and zero heavy frameworks.
+- **Frontend**: **React 19 + TypeScript (strict) + Tailwind CSS v4 + shadcn/ui** (Radix primitives, Zustand with `subscribeWithSelector`, `@tanstack/react-virtual`, `cmdk`, `sonner`, `lucide-react`), linted/formatted with **Biome**, unit-tested with **Vitest**, E2E-tested with **Playwright**, and bundled via **Vite** into `frontend/dist/` (packaged as `app/dist/` in wheels).
 
 ### Directory Map
 ```
 .
-├── app/
-│   ├── main.py              # FastAPI app setup, static mount, router registration
-│   ├── redis_manager.py     # Centralized async Redis & Cluster connection pool manager
-│   ├── db.py                # SQLite repository with Fernet encryption
-│   ├── config_loader.py     # YAML loader & synchronization engine
-│   ├── models.py            # Pydantic v2 data models & request/response schemas
-│   └── routers/
-│       ├── connections.py   # Connection lifecycle, health check, topology endpoints
-│       ├── keys.py          # Key browser, search, export, bulk-delete, inspection
-│       ├── benchmark.py     # Latency probe, core command bench, Lua profiler
-│       └── pubsub.py        # Redis Pub/Sub WebSocket streaming & message publishing
+├── backend/
+│   ├── run.py                    # Local Uvicorn dev server entrypoint
+│   ├── app/
+│   │   ├── main.py               # FastAPI app setup, GZip, static mount (frontend/dist or app/dist)
+│   │   ├── redis_manager.py      # Centralized async Redis & Cluster connection pool manager
+│   │   ├── db.py                 # SQLite repository with Fernet encryption
+│   │   ├── config_loader.py      # YAML loader & synchronization engine
+│   │   ├── models.py             # Pydantic v2 data models & request/response schemas
+│   │   ├── cli.py                # `kvlens` CLI entrypoint
+│   │   └── routers/
+│   │       ├── connections.py    # Connection lifecycle, health check, topology, clients, slowlog
+│   │       ├── keys.py           # Key browser, search, export, bulk-delete, inspection, memory
+│   │       ├── benchmark.py      # Latency probe, core command bench, Lua profiler, cluster matrix
+│   │       └── pubsub.py         # Redis Pub/Sub WebSocket streaming & message publishing
+│   └── tests/                    # Backend pytest suite (135+ tests)
 ├── frontend/
 │   ├── src/
-│   │   ├── main.js          # App lifecycle, DOM bootstrap, tab routing, modals
-│   │   ├── style.css        # Glassmorphic dark styling & responsive grid
-│   │   └── modules/         # Feature modules
-│   │       ├── state.js     # Shared reactive state & connection switching
-│   │       ├── keys.js      # Key browsing, multi-delimiter tree, TTL filtering
-│   │       ├── memory.js    # BigKeys profiler, TTL expiry horizon, leak audit
-│   │       ├── benchmark.js # Latency probe, core synthetic suite, Lua sandbox
-│   │       ├── clients.js   # Client list inspector & [THIS APP] identification
-│   │       ├── slowlog.js   # Cluster slowlog aggregation & profiling
-│   │       ├── topology.js  # Cluster node map & keyspace distribution
-│   │       ├── pubsub.js    # Live Pub/Sub message stream, pattern subscriptions, JSON beautifier
-│   │       └── actions.js   # Bulk delete, key export, key deletion
-│   └── e2e/                 # Playwright browser end-to-end test suite
-├── dist/                    # Compiled frontend assets served by FastAPI (gitignored; generated via npm run build)
-├── scripts/                 # Local Redis orchestration & test automation scripts
-└── tests/                   # Backend pytest test suite (115+ tests)
+│   │   ├── App.tsx               # Root provider shell & lazy workspace router
+│   │   ├── index.css             # Tailwind v4 theme tokens & dark/light CSS variables
+│   │   ├── components/
+│   │   │   ├── ui/               # shadcn/ui Radix primitives (Button, Dialog, AlertDialog, Sheet, Command, etc.)
+│   │   │   └── shared/           # ClusterPromptCard, EnvBadge, ReadOnlyLock, CopyButton, EmptyState
+│   │   ├── features/             # Feature slices (keys, inspector, connections, layout, memory, slowlog, clients, topology, benchmark, pubsub)
+│   │   ├── hooks/                # usePermissions (PROD / read-only gating)
+│   │   ├── lib/                  # api-client, api-types (openapi-typescript), ws-types, connection-lifecycle, format, matchers, utils
+│   │   └── stores/               # Zustand stores (connection-store, ui-store)
+│   ├── e2e/                      # Playwright E2E test suite (01–05 specs against live Redis)
+│   └── dist/                     # Compiled frontend assets served by FastAPI (gitignored; bundled into wheel)
+├── docs/                         # Architecture records, UI/UX guidelines & local testing guide
+├── scripts/                      # Local Redis orchestration & test automation scripts
+└── pyproject.toml                # Hatchling wheel/sdist build & pytest configuration
 ```
 
 ---
@@ -83,13 +85,17 @@ Redis is single-threaded. Blocking commands degrade cluster throughput and trigg
 
 ## 3. Frontend Architecture & Modular Conventions
 
-1. **Modular Organization**:
-   - Business logic is partitioned into dedicated ES modules under `frontend/src/modules/`.
-   - Keep `main.js` focused on DOM initialization, tab registration, and global keyboard shortcuts (`Escape`, `Ctrl+B`).
+1. **Modular Feature-Slice Organization**:
+   - UI code is partitioned into React feature slices under `frontend/src/features/<domain>/`.
+   - Shared state lives in Zustand stores (`frontend/src/stores/connection-store.ts`, `frontend/src/stores/ui-store.ts`, and `frontend/src/features/keys/keys-store.ts`).
+   - All REST calls go through `frontend/src/lib/api-client.ts` (auto-injecting `X-Connection-ID`, attaching `AbortController`, and dropping stale cross-cluster responses via `dropIfStale: true`).
+   - Connection teardown (aborting all in-flight fetches + closing registered Pub/Sub WebSockets) is centralized in `frontend/src/lib/connection-lifecycle.ts`.
+   - Backend API types are generated from FastAPI OpenAPI via `cd frontend && npm run gen:api` into `frontend/src/lib/api-types.ts`; WebSocket frames are typed in `frontend/src/lib/ws-types.ts`.
 2. **Workspace Tabs, Slide-Over Drawers & Modals**:
-   - Deep diagnostic surfaces (Keys Browser, Benchmark Studio, Memory Studio, Slowlog Profiler, Topology Map, Connected Clients) live in `.ws-tab-pane` containers toggled by `.ws-tab-btn`.
-   - Key inspection uses an ergonomic right **Slide-Over Drawer** (`#keyDetailModal`), leaving the keys table visible and interactive.
-   - Interactive dialogs (Connection Modal, Bulk Delete, Deep Scan Safety Modal) remain centered dialog modals with backdrop blur.
+   - Heavy workspaces are code-split via `React.lazy` + `Suspense` inside `AppShell.tsx` and use scrollable root containers (`h-full overflow-y-auto`).
+   - Key inspection uses a right **Slide-Over Sheet** (`KeyInspectorSheet.tsx`, `z-index: 1050`), leaving the keys table visible.
+   - Confirmation and action dialogs (`Dialog`, `AlertDialog`) use `z-index: 1100` (overlay) / `1110` (content) so they layer reliably above the Slide-Over Sheet.
+   - All non-blocking notifications use `sonner` (`toast.success` / `toast.error` / `toast.warning` / `toast.info`). Native `window.alert()`, `window.confirm()`, and `window.prompt()` are strictly forbidden.
 3. **Global Context Single Source of Truth & Zero Redundancy**:
    - Active cluster metadata (cluster name, host:port, DB, environment badge, topology status) is retained **solely in the Global Top Header Bar** (`#topConnContainer`) and Left Sidebar.
    - Sub-headers, subtitle badge clusters, and inner target capsules are stripped from workspace tab panes to reclaim vertical screen space and prevent state drift.
@@ -179,19 +185,18 @@ Every AI agent and human engineer **MUST** review and complete this checklist be
 
 ```markdown
 ### Pre-Commit & Pre-Push Checklist
-- [ ] 1. Frontend Build: Run `cd frontend && npm run build` (Must complete with 0 errors, bundling into `dist/assets/`; `dist/` is gitignored).
-- [ ] 2. Backend Automated Tests: Run `PYTHONPATH=. pytest tests/` (All 120+ tests must pass; AirPlay port 7000 skipped if occupied).
-- [ ] 3. Playwright E2E Tests: Run `cd frontend && npx playwright test` (All 27+ tests must pass).
-- [ ] 4. Documentation & Skills Synchronization:
+- [ ] 1. Frontend Quality & Build: Run `cd frontend && npm run typecheck && npm run lint && npm test && npm run build` (0 TypeScript/Biome errors, all Vitest suites passing, Vite bundle written to `frontend/dist/`).
+- [ ] 2. Backend Automated Tests: Run `pytest -q` from repo root (135+ tests passing).
+- [ ] 3. Playwright E2E Tests: Run `cd frontend && npm run test:e2e` against live Redis (all 5 E2E suites passing).
+- [ ] 4. Packaging Check (on build/config changes): Run `python -m build` and verify `app/dist/index.html` is bundled inside the wheel.
+- [ ] 5. Documentation & Skills Synchronization:
       - [ ] `AGENTS.md` updated with new rules, architectural conventions, or flags.
       - [ ] `.agents/skills/redis-insight-dev/SKILL.md` updated with new runbooks, module APIs, or testing recipes.
-      - [ ] `docs/UI_UX_GUIDELINES.md` updated with any new UI components, styling classes, or interaction patterns.
-      - [ ] `README.md` updated if new configuration variables, endpoints, or features were introduced.
-      - [ ] `docs/LOCAL_TESTING.md` updated if local test prerequisites or commands changed.
-- [ ] 5. Git Branch Protection:
+      - [ ] `docs/ARCHITECTURE_RECORDS.md` / `docs/UI_UX_GUIDELINES.md` / `README.md` updated when applicable.
+- [ ] 6. Git Branch Protection:
       - [ ] Verify active branch is NOT `main` (`git branch --show-current`).
       - [ ] Direct pushes to `main` are strictly forbidden.
-      - [ ] Push to feature branch (`git push -u origin <branch-name>`) and open PR via `gh pr create`.
+      - [ ] Push to feature branch (`git push -u origin <branch-name>`) and open PR.
 ```
 
 ---

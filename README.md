@@ -449,7 +449,7 @@ npm install
 npm run build
 ```
 
-This compiles the assets directly into `dist/` (~115 KB total bundle size).
+This compiles the React 19 + TypeScript + Tailwind CSS v4 bundle into `frontend/dist/` with code-split lazy workspace chunks (packaged as `app/dist/` inside the Python wheel).
 
 To run the Vite dev server with hot reloading:
 ```bash
@@ -461,7 +461,7 @@ npm run dev
 
 ## Local Testing & Verification
 
-A comprehensive testing suite is provided to validate backend APIs, live cluster connections, and browser UI/UX before pushing changes:
+A comprehensive testing suite is provided to validate backend APIs, React unit tests, live Redis browser E2E flows, and wheel packaging before pushing changes:
 
 ```bash
 # 1. Manage local Redis standalone (port 6379) and 6-node cluster (ports 7000-7005)
@@ -469,14 +469,17 @@ A comprehensive testing suite is provided to validate backend APIs, live cluster
 ./scripts/manage_local_redis.sh start-all
 ./scripts/manage_local_redis.sh seed
 
-# 2. Run all unit and live integration tests (105+ tests)
-PYTHONPATH=. pytest tests/
+# 2. Run all backend unit and integration tests (135+ tests)
+pytest -q
 
-# 3. Run Playwright End-to-End Browser UI tests (13+ tests)
-cd frontend && npx playwright test
+# 3. Run frontend typecheck, Biome lint, Vitest unit tests & production build
+cd frontend && npm run typecheck && npm run lint && npm test && npm run build
+
+# 4. Run Playwright End-to-End Browser UI tests against live Redis
+cd frontend && npm run test:e2e
 ```
 
-For complete instructions, pre-push verification checklists, and design rules, see [docs/LOCAL_TESTING.md](docs/LOCAL_TESTING.md) and [docs/UI_UX_GUIDELINES.md](docs/UI_UX_GUIDELINES.md).
+For complete instructions, architecture records, and design rules, see [docs/ARCHITECTURE_RECORDS.md](docs/ARCHITECTURE_RECORDS.md), [docs/LOCAL_TESTING.md](docs/LOCAL_TESTING.md), and [docs/UI_UX_GUIDELINES.md](docs/UI_UX_GUIDELINES.md).
 
 ---
 
@@ -484,32 +487,41 @@ For complete instructions, pre-push verification checklists, and design rules, s
 
 ```
 .
-├── .gitignore               # Ignored secrets, db, node_modules, and cache files
-├── README.md                # Comprehensive documentation
-├── requirements.txt         # Python dependencies
-├── run.py                   # Application entrypoint
-├── app/
-│   ├── main.py              # FastAPI app & static files routing
-│   ├── redis_manager.py     # Async Redis & Cluster connection pool manager
-│   ├── db.py                # SQLite repository with Fernet encryption
-│   ├── config_loader.py     # connections.yaml parser and syncer
-│   ├── models.py            # Pydantic schemas
-│   └── routers/
-│       ├── connections.py   # Connection endpoints & limits
-│       ├── keys.py          # Key browsing, inspection, and deletion
-│       ├── benchmark.py     # Latency probe, core synthetic suite, Lua profiler
-│       └── pubsub.py        # Live Pub/Sub WebSocket streaming & message publishing
+├── .gitignore                   # Ignored secrets, db, node_modules, and build outputs
+├── pyproject.toml               # Hatchling wheel/sdist config & pytest settings
+├── README.md                    # Comprehensive documentation
+├── AGENTS.md                    # AI-agent & engineering safety invariants
+├── backend/
+│   ├── requirements.txt         # Python dependencies
+│   ├── run.py                   # Local Uvicorn dev entrypoint
+│   ├── app/
+│   │   ├── main.py              # FastAPI app, GZip, static mount (frontend/dist or app/dist)
+│   │   ├── redis_manager.py     # Async Redis & Cluster connection pool manager
+│   │   ├── db.py                # SQLite repository with Fernet encryption
+│   │   ├── config_loader.py     # connections.yaml parser and syncer
+│   │   ├── models.py            # Pydantic v2 schemas
+│   │   ├── cli.py               # `kvlens` CLI entrypoint
+│   │   └── routers/
+│   │       ├── connections.py   # Connection endpoints, topology, clients & slowlog
+│   │       ├── keys.py          # Key browsing, inspection, memory & deletion
+│   │       ├── benchmark.py     # Latency probe, core suite, Lua profiler, cluster matrix
+│   │       └── pubsub.py        # Live Pub/Sub WebSocket streaming & message publishing
+│   └── tests/                   # Automated backend tests (135+ tests)
 ├── config/
-│   └── connections.yaml     # Declarative connection definitions
-├── dist/                    # Compiled frontend distribution (gitignored; built via npm run build)
-├── frontend/
-│   ├── package.json         # Frontend package configuration (Lucide, Vite)
-│   ├── vite.config.js       # Vite configuration
-│   └── src/
-│       ├── main.js          # Main client application logic
-│       ├── style.css        # Glassmorphic dark theme styles
-│       └── modules/         # Modular feature architecture
-└── tests/                   # Automated tests (115+ backend tests)
+│   └── connections.yaml         # Declarative connection definitions
+├── docs/                        # Architecture decision records, local testing & UI guidelines
+└── frontend/
+    ├── package.json             # React 19, TypeScript, Tailwind v4, shadcn/ui, Vite, Biome, Vitest, Playwright
+    ├── vite.config.ts           # Vite 8 + Tailwind v4 configuration
+    ├── dist/                    # Compiled frontend distribution (gitignored; bundled into wheel)
+    ├── e2e/                     # Playwright E2E suite against live Redis
+    └── src/
+        ├── App.tsx              # Root shell & lazy workspace routing
+        ├── components/          # shadcn/ui primitives & shared components
+        ├── features/            # Feature slices (keys, inspector, memory, slowlog, clients, topology, benchmark, pubsub, connections, layout)
+        ├── hooks/               # usePermissions (PROD / read-only gating)
+        ├── lib/                 # api-client, api-types (OpenAPI), ws-types, connection-lifecycle
+        └── stores/              # Zustand stores (connection-store, ui-store)
 ```
 
 ---
@@ -520,10 +532,10 @@ The `main` branch is protected by GitHub branch rules (`enforce_admins: true`). 
 
 ### Mandatory Pre-Commit Checklist
 Before committing or submitting a PR, verify:
-- [ ] **Frontend Build**: `cd frontend && npm run build` (0 errors, dist generated; `dist/` is gitignored).
-- [ ] **Backend Tests**: `PYTHONPATH=. pytest tests/` (115+ tests passed).
-- [ ] **Playwright E2E**: `cd frontend && npx playwright test` (26+ tests passed).
-- [ ] **Docs & Skills Sync**: All new features, UX conventions, and flags are documented in `AGENTS.md`, `SKILL.md`, `UI_UX_GUIDELINES.md`, and `README.md`.
+- [ ] **Frontend Checks & Build**: `cd frontend && npm run typecheck && npm run lint && npm test && npm run build` (0 errors).
+- [ ] **Backend Tests**: `pytest -q` (135+ tests passed).
+- [ ] **Playwright E2E**: `cd frontend && npm run test:e2e` (all 5 E2E suites passed).
+- [ ] **Docs & Skills Sync**: All new features, UX conventions, and flags are documented in `AGENTS.md`, `SKILL.md`, `docs/ARCHITECTURE_RECORDS.md`, and `README.md`.
 - [ ] **Branch Safety**: Never commit directly to `main`.
 
 ```bash
@@ -531,9 +543,9 @@ Before committing or submitting a PR, verify:
 git checkout -b feature/my-new-feature
 
 # 2. Complete verification pipeline
-cd frontend && npm run build
-PYTHONPATH=. pytest tests/
-cd frontend && npx playwright test
+cd frontend && npm run typecheck && npm run lint && npm test && npm run build
+cd .. && pytest -q
+cd frontend && npm run test:e2e
 
 # 3. Stage and commit your changes
 git add .

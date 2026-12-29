@@ -18,15 +18,30 @@ import { ApiError, apiClient, isAbortOrStaleError } from '@/lib/api-client';
 import { formatNumber } from '@/lib/format';
 import { useConnectionStore } from '@/stores/connection-store';
 
+interface HashFieldItem {
+  field: string;
+  value: string;
+}
+
 interface HashFieldPage {
   cursor: number;
-  fields: Record<string, string>;
+  fields: HashFieldItem[] | Record<string, string>;
   total: number;
+}
+
+function normalizeHashFields(
+  raw: HashFieldItem[] | Record<string, string> | null | undefined,
+): Array<[string, string]> {
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw.map((item) => [String(item.field), String(item.value)]);
+  }
+  return Object.entries(raw).map(([k, v]) => [String(k), String(v)]);
 }
 
 export interface HashViewerProps {
   keyName: string;
-  initialValue?: Record<string, string> | null;
+  initialValue?: HashFieldItem[] | Record<string, string> | null;
   totalFields?: number | null;
 }
 
@@ -35,7 +50,7 @@ export function HashViewer({ keyName, initialValue, totalFields }: HashViewerPro
   const { isReadOnly } = usePermissions();
 
   const [entries, setEntries] = useState<Array<[string, string]>>(() =>
-    initialValue ? Object.entries(initialValue) : [],
+    normalizeHashFields(initialValue),
   );
   const [cursor, setCursor] = useState<number>(0);
   const [hasMore, setHasMore] = useState<boolean>(false);
@@ -68,7 +83,7 @@ export function HashViewer({ keyName, initialValue, totalFields }: HashViewerPro
           { connId: activeConnectionId, dropIfStale: true, tag: 'hash-scan' },
         );
 
-        const newPairs = Object.entries(page.fields ?? {});
+        const newPairs = normalizeHashFields(page.fields);
         setEntries((prev) => {
           if (reset) return newPairs;
           const map = new Map(prev);

@@ -39,6 +39,7 @@ export interface KeyDetailPayload {
   memory_bytes?: number | null;
   length?: number | null;
   value: unknown;
+  fields?: Array<{ field: string; value: string }>;
 }
 
 function tryFormatJson(val: string): { formatted: string; isJson: boolean } {
@@ -68,6 +69,7 @@ export function KeyInspectorSheet() {
   const [savingTtl, setSavingTtl] = useState(false);
   const [prettyJson, setPrettyJson] = useState(true);
   const [stringDraft, setStringDraft] = useState('');
+  const [loadedAtMs, setLoadedAtMs] = useState<number>(Date.now());
   const [savingString, setSavingString] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -81,6 +83,7 @@ export function KeyInspectorSheet() {
         { connId: activeConnectionId, dropIfStale: true, tag: 'key-detail' },
       );
       setDetail(res);
+      setLoadedAtMs(Date.now());
       setTtlInput(res.ttl > 0 ? String(res.ttl) : '');
       if (res.type === 'string') {
         setStringDraft(typeof res.value === 'string' ? res.value : JSON.stringify(res.value ?? ''));
@@ -127,18 +130,24 @@ export function KeyInspectorSheet() {
     if (!activeDetailKey || !activeConnectionId || !detail) return;
     setSavingString(true);
     try {
+      let remainingTtl: number | undefined;
+      if (detail.ttl > 0) {
+        const elapsedSec = Math.floor((Date.now() - loadedAtMs) / 1000);
+        remainingTtl = Math.max(1, detail.ttl - elapsedSec);
+      }
       await apiClient.post(
         '/api/keys',
         {
           key: activeDetailKey,
           type: 'string',
           value: stringDraft,
-          ttl: detail.ttl > 0 ? detail.ttl : undefined,
+          ttl: remainingTtl,
           overwrite: true,
         },
         { connId: activeConnectionId, dropIfStale: true },
       );
-      setDetail((d) => (d ? { ...d, value: stringDraft } : d));
+      setDetail((d) => (d ? { ...d, value: stringDraft, ttl: remainingTtl ?? d.ttl } : d));
+      setLoadedAtMs(Date.now());
       toast.success('Updated string value');
     } catch (err) {
       toast.error(err instanceof ApiError ? err.detail : 'Failed to update key value');

@@ -73,14 +73,22 @@ export function CreateKeyDialog() {
             setStringValue(
               typeof res.value === 'string' ? res.value : JSON.stringify(res.value ?? ''),
             );
-          } else if (t === 'hash' && res.value && typeof res.value === 'object') {
-            const pairs = Object.entries(res.value as Record<string, string>).map(
-              ([field, value]) => ({
-                field,
-                value,
-              }),
-            );
-            setHashFields(pairs.length ? pairs : [{ field: '', value: '' }]);
+          } else if (t === 'hash') {
+            if (Array.isArray(res.fields) && res.fields.length > 0) {
+              setHashFields(
+                res.fields.map((f) => ({ field: String(f.field), value: String(f.value) })),
+              );
+            } else if (res.value && typeof res.value === 'object') {
+              const pairs = Object.entries(res.value as Record<string, string>).map(
+                ([field, value]) => ({
+                  field,
+                  value: String(value),
+                }),
+              );
+              setHashFields(pairs.length ? pairs : [{ field: '', value: '' }]);
+            } else {
+              setHashFields([{ field: '', value: '' }]);
+            }
           } else if ((t === 'list' || t === 'set') && Array.isArray(res.value)) {
             setListItems(res.value.map((x) => String(x)).join('\n'));
           } else if (t === 'zset' && Array.isArray(res.value)) {
@@ -118,16 +126,34 @@ export function CreateKeyDialog() {
       if (keyType === 'string') {
         payload.value = stringValue;
       } else if (keyType === 'hash') {
-        payload.fields = hashFields.filter((f) => f.field.trim().length > 0);
+        const validFields = hashFields.filter((f) => f.field.trim().length > 0);
+        if (validFields.length === 0) {
+          toast.error('Hash key requires at least one field with a non-empty name');
+          setSaving(false);
+          return;
+        }
+        payload.fields = validFields;
       } else if (keyType === 'list' || keyType === 'set') {
-        payload.items = listItems
+        const validItems = listItems
           .split('\n')
           .map((s) => s.trim())
           .filter(Boolean);
+        if (validItems.length === 0) {
+          toast.error(`${keyType.toUpperCase()} key requires at least one non-empty item`);
+          setSaving(false);
+          return;
+        }
+        payload.items = validItems;
       } else if (keyType === 'zset') {
-        payload.members = zsetMembers
+        const validMembers = zsetMembers
           .filter((m) => m.member.trim().length > 0)
           .map((m) => ({ member: m.member, score: Number(m.score) || 0 }));
+        if (validMembers.length === 0) {
+          toast.error('Sorted Set key requires at least one member');
+          setSaving(false);
+          return;
+        }
+        payload.members = validMembers;
       }
 
       await apiClient.post('/api/keys', payload, {

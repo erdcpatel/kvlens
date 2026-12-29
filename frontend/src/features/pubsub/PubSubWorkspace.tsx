@@ -257,7 +257,10 @@ export default function PubSubWorkspace() {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 p-4 lg:grid-cols-12" data-testid="pubsub-workspace">
+    <div
+      className="grid h-full grid-cols-1 gap-4 overflow-y-auto p-4 lg:grid-cols-12"
+      data-testid="pubsub-workspace"
+    >
       {/* Left: Stream & Subscriptions (8 cols) */}
       <div className="space-y-3 lg:col-span-8">
         {/* Connection + Subscription Bar */}

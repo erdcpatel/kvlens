@@ -235,7 +235,7 @@ export default function BenchmarkWorkspace() {
   }
 
   return (
-    <div className="space-y-4 p-4" data-testid="benchmark-workspace">
+    <div className="h-full space-y-4 overflow-y-auto p-4" data-testid="benchmark-workspace">
       {/* Mode Tabs */}
       <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-card/60 p-1.5">
         {(

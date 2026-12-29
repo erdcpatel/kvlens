@@ -10,19 +10,29 @@ from app.db import upsert_config_connection, list_connections
 
 logger = logging.getLogger(__name__)
 
+
+def _resolve_app_root() -> Path:
+    repo_root = Path(__file__).resolve().parents[2]
+    if (repo_root / "backend" / "app").is_dir():
+        return repo_root
+    return Path.cwd()
+
+
+_APP_ROOT = _resolve_app_root()
+
 CONFIG_SEARCH_PATHS = [
-    Path(__file__).resolve().parent.parent / "config" / "connections.yaml",
-    Path(__file__).resolve().parent.parent / "config" / "connections.yml",
-    Path(__file__).resolve().parent.parent / "connections.yaml",
-    Path(__file__).resolve().parent.parent / "connections.yml",
-    Path(__file__).resolve().parent.parent / "config" / "connections.json",
-    Path(__file__).resolve().parent.parent / "connections.json",
+    _APP_ROOT / "config" / "connections.yaml",
+    _APP_ROOT / "config" / "connections.yml",
+    _APP_ROOT / "connections.yaml",
+    _APP_ROOT / "connections.yml",
+    _APP_ROOT / "config" / "connections.json",
+    _APP_ROOT / "connections.json",
 ]
 
 
 def load_env_file() -> None:
     """Load key-value pairs from .env file into os.environ if present."""
-    env_path = Path(__file__).resolve().parent.parent / ".env"
+    env_path = _resolve_app_root() / ".env"
     if env_path.exists() and env_path.is_file():
         try:
             for line in env_path.read_text(encoding="utf-8").splitlines():

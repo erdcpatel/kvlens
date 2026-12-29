@@ -131,7 +131,7 @@ app.include_router(pubsub.router)
 
 # Serve Frontend via FastAPI app.frontend() with fallback to StaticFiles
 _PACKAGED_DIST_DIR = Path(__file__).resolve().parent / "dist"
-_DEV_DIST_DIR = Path(__file__).resolve().parent.parent / "dist"
+_DEV_DIST_DIR = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 DIST_DIR = _PACKAGED_DIST_DIR if (_PACKAGED_DIST_DIR / "index.html").exists() else _DEV_DIST_DIR
 if DIST_DIR.exists() and (DIST_DIR / "index.html").exists():
     if hasattr(app, "frontend"):
@@ -180,7 +180,7 @@ else:
 <body>
   <div class="card">
     <h2>KVLens - Frontend Build Required</h2>
-    <p>The compiled production frontend assets were not found in <code>dist/</code>.</p>
+    <p>The compiled production frontend assets were not found in <code>frontend/dist/</code>.</p>
     <p>To compile the frontend bundle, run:</p>
     <pre>cd frontend && npm install && npm run build</pre>
     <p>Or run the Vite development server with hot-reload:</p>

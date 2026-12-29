@@ -46,7 +46,7 @@ echo "==> Step 2/4: Seeding Test Data (Standalone + Cluster)..."
 # 4. Clean connections.db and sync fresh from config/connections.yaml
 echo ""
 echo "==> Step 3/4: Cleaning Connections Database..."
-$PYTHON_BIN -c "
+PYTHONPATH="$ROOT_DIR/backend" $PYTHON_BIN -c "
 import sqlite3
 from app.db import init_db
 from app.config_loader import sync_connections_from_config
@@ -75,16 +75,12 @@ echo " Standalone: 127.0.0.1:6379 (Local Redis)"
 echo " Cluster:    127.0.0.1:7000 (Dev 6-Node Redis Cluster)"
 echo ""
 echo " Keyboard Shortcuts:"
-echo "   Ctrl+1 : Key Browser & Namespace Tree"
-echo "   Ctrl+2 : Benchmark & Latency Studio"
-echo "   Ctrl+3 : Memory Diagnostics & BigKeys"
-echo "   Ctrl+4 : Real-Time Slowlog Profiler"
-echo "   Ctrl+5 : Cluster Topology & Nodes"
-echo "   Ctrl+6 : Connected Clients"
-echo "   Ctrl+B : Toggle Sidebar"
+echo "   Cmd/Ctrl+K : Command Palette"
+echo "   Alt+1..7   : Workspace & Diagnostic Tabs"
+echo "   Alt+B      : Toggle Sidebar"
 echo "=========================================================="
 echo " Starting FastAPI application (Press Ctrl+C to stop)..."
 echo ""
 
 cd "$ROOT_DIR"
-exec $PYTHON_BIN run.py
+exec $PYTHON_BIN backend/run.py

@@ -21,7 +21,7 @@ export default defineConfig({
     headless: true,
   },
   webServer: {
-    command: `${pythonBin} ../run.py`,
+    command: `${pythonBin} ../backend/run.py`,
     url: 'http://127.0.0.1:8001',
     reuseExistingServer: true,
     timeout: 15000,

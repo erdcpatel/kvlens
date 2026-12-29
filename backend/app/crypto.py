@@ -2,7 +2,15 @@ import os
 from pathlib import Path
 from cryptography.fernet import Fernet
 
-KEY_FILE = Path(__file__).resolve().parent.parent / ".secret.key"
+
+def _resolve_app_root() -> Path:
+    repo_root = Path(__file__).resolve().parents[2]
+    if (repo_root / "backend" / "app").is_dir():
+        return repo_root
+    return Path.cwd()
+
+
+KEY_FILE = Path(os.environ.get("REDIS_SECRET_KEY_FILE") or (_resolve_app_root() / ".secret.key"))
 
 
 def get_or_create_key() -> bytes:

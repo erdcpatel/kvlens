@@ -25,14 +25,24 @@ import {
 } from '@/stores/connection-store';
 import { useUiStore } from '@/stores/ui-store';
 
+const STANDARD_ENVS = ['LOCAL', 'DEV', 'UAT', 'PROD'] as const;
+
 const connectionSchema = z.object({
   name: z.string().min(1, 'Name is required').max(100),
   host: z.string().min(1, 'Host is required'),
-  port: z.number().int().min(1).max(65535),
-  db: z.number().int().min(0).max(15),
+  port: z
+    .number()
+    .int('Port must be a whole number')
+    .min(1, 'Port must be 1-65535')
+    .max(65535, 'Port must be 1-65535'),
+  db: z
+    .number()
+    .int('DB must be a whole number')
+    .min(0, 'DB must be 0-15')
+    .max(15, 'DB must be 0-15'),
   username: z.string().optional(),
   password: z.string().optional(),
-  env: z.enum(['LOCAL', 'DEV', 'UAT', 'PROD']),
+  env: z.string().min(1, 'Environment is required'),
   conn_type: z.enum(['standalone', 'cluster', 'sentinel']),
   cluster_nodes: z.string().optional(),
   sentinel_master: z.string().optional(),
@@ -88,9 +98,7 @@ export function ConnectionFormDialog() {
         db: c.db ?? 0,
         username: c.username ?? '',
         password: '',
-        env: (['LOCAL', 'DEV', 'UAT', 'PROD'].includes((c.env || 'LOCAL').toUpperCase())
-          ? (c.env || 'LOCAL').toUpperCase()
-          : 'LOCAL') as ConnectionFormValues['env'],
+        env: (c.env || 'LOCAL').toUpperCase(),
         conn_type: (['standalone', 'cluster', 'sentinel'].includes(c.conn_type || 'standalone')
           ? c.conn_type
           : 'standalone') as ConnectionFormValues['conn_type'],
@@ -130,12 +138,14 @@ export function ConnectionFormDialog() {
         host: vals.host,
         port: Number(vals.port),
         db: Number(vals.db),
-        username: vals.username || undefined,
+        username: editConn ? (vals.username ?? '') : vals.username || undefined,
         password: vals.password ? vals.password : undefined,
         use_tls: vals.use_tls,
         conn_type: vals.conn_type,
-        cluster_nodes: vals.cluster_nodes || undefined,
-        sentinel_master: vals.sentinel_master || undefined,
+        cluster_nodes: editConn ? (vals.cluster_nodes ?? '') : vals.cluster_nodes || undefined,
+        sentinel_master: editConn
+          ? (vals.sentinel_master ?? '')
+          : vals.sentinel_master || undefined,
       };
       const res = await apiClient.post<ConnectionTestResponse>(endpoint, payload, {
         connId: null,
@@ -189,20 +199,32 @@ export function ConnectionFormDialog() {
     setSaving(true);
     try {
       if (editConn) {
-        const updated = await updateConnection(editConn.id, {
-          name: vals.name,
-          host: vals.host,
-          port: vals.port,
-          db: vals.db,
-          username: vals.username || null,
-          ...(vals.password ? { password: vals.password } : {}),
-          env: vals.env,
-          conn_type: vals.conn_type,
-          cluster_nodes: vals.cluster_nodes || null,
-          sentinel_master: vals.sentinel_master || null,
-          use_tls: vals.use_tls,
-          read_only: vals.read_only,
-        });
+        const diff: Record<string, unknown> = {};
+        if (vals.name !== editConn.name) diff.name = vals.name;
+        if (vals.host !== (editConn.host ?? '127.0.0.1')) diff.host = vals.host;
+        if (vals.port !== (editConn.port ?? 6379)) diff.port = vals.port;
+        if (vals.db !== (editConn.db ?? 0)) diff.db = vals.db;
+        if ((vals.username ?? '') !== (editConn.username ?? '')) {
+          diff.username = vals.username || null;
+        }
+        if (vals.password) diff.password = vals.password;
+        if (vals.env !== (editConn.env || 'LOCAL').toUpperCase()) diff.env = vals.env;
+        if (vals.conn_type !== (editConn.conn_type || 'standalone'))
+          diff.conn_type = vals.conn_type;
+        if ((vals.cluster_nodes ?? '') !== (editConn.cluster_nodes ?? '')) {
+          diff.cluster_nodes = vals.cluster_nodes || null;
+        }
+        if ((vals.sentinel_master ?? '') !== (editConn.sentinel_master ?? '')) {
+          diff.sentinel_master = vals.sentinel_master || null;
+        }
+        if (vals.use_tls !== Boolean(editConn.use_tls)) diff.use_tls = vals.use_tls;
+        if (vals.read_only !== Boolean(editConn.read_only)) diff.read_only = vals.read_only;
+
+        if (Object.keys(diff).length === 0) {
+          closeDialog();
+          return;
+        }
+        const updated = await updateConnection(editConn.id, diff);
         if (updated) closeDialog();
       } else {
         const created = await createConnection(
@@ -271,6 +293,9 @@ export function ConnectionFormDialog() {
                 <option value="DEV">DEV</option>
                 <option value="UAT">UAT</option>
                 <option value="PROD">PROD (auto read-only)</option>
+                {envVal && !STANDARD_ENVS.includes(envVal as (typeof STANDARD_ENVS)[number]) ? (
+                  <option value={envVal}>{envVal}</option>
+                ) : null}
               </select>
             </div>
           </div>
@@ -279,6 +304,9 @@ export function ConnectionFormDialog() {
             <div className="col-span-6 space-y-1.5">
               <Label htmlFor="conn-host">Host / Seed IP</Label>
               <Input id="conn-host" placeholder="127.0.0.1" {...form.register('host')} />
+              {form.formState.errors.host ? (
+                <p className="text-[11px] text-destructive">{form.formState.errors.host.message}</p>
+              ) : null}
             </div>
             <div className="col-span-3 space-y-1.5">
               <Label htmlFor="conn-port">Port</Label>
@@ -287,6 +315,9 @@ export function ConnectionFormDialog() {
                 type="number"
                 {...form.register('port', { valueAsNumber: true })}
               />
+              {form.formState.errors.port ? (
+                <p className="text-[11px] text-destructive">{form.formState.errors.port.message}</p>
+              ) : null}
             </div>
             <div className="col-span-3 space-y-1.5">
               <Label htmlFor="conn-db">DB</Label>
@@ -296,6 +327,9 @@ export function ConnectionFormDialog() {
                 disabled={connType === 'cluster'}
                 {...form.register('db', { valueAsNumber: true })}
               />
+              {form.formState.errors.db ? (
+                <p className="text-[11px] text-destructive">{form.formState.errors.db.message}</p>
+              ) : null}
             </div>
           </div>
 

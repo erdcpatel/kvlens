@@ -32,76 +32,78 @@
 }
 
 :root {
-  --background: #f1f5f9;
-  --foreground: #0f172a;
-  --surface: #f8fafc;
-  --card: #fafbfd;
-  --card-foreground: #0f172a;
-  --popover: #fafbfd;
-  --popover-foreground: #0f172a;
-  --primary: #0369a1;
-  --primary-foreground: #f8fafc;
-  --secondary: #e2e8f0;
-  --secondary-foreground: #0f172a;
-  --muted: #e8edf4;
-  --muted-foreground: #475569;
-  --placeholder: #64748b;
-  --accent: #e0f2fe;
-  --accent-foreground: #0369a1;
-  --destructive: #dc2626;
+  /* Daylight Paper — Warm Stone Light (Stripe / Xcode / Notion vibe) */
+  --background: #f4f3ef;
+  --foreground: #161614;
+  --surface: #ecebe6;
+  --card: #fcfcfa;
+  --card-foreground: #161614;
+  --popover: #fcfcfa;
+  --popover-foreground: #161614;
+  --primary: #1a1a18;
+  --primary-foreground: #fcfcfa;
+  --secondary: #e5e4de;
+  --secondary-foreground: #161614;
+  --muted: #e9e8e2;
+  --muted-foreground: #57564f;
+  --placeholder: #8f8d84;
+  --accent: #e5e4de;
+  --accent-foreground: #161614;
+  --destructive: #c81e1e;
   --destructive-foreground: #fef2f2;
-  --border: #cbd5e1;
-  --input: #94a3b8;
-  --ring: #0284c7;
-  --radius: 0.5rem;
+  --border: #dad8d0;
+  --input: #b8b5aa;
+  --ring: #2563eb;
+  --radius: 0.375rem;
 
-  /* JSON Syntax Tokens (Light) */
-  --json-key: #0369a1;
+  /* JSON Syntax Tokens (Daylight Paper) */
+  --json-key: #1d4ed8;
   --json-string: #047857;
   --json-number: #b45309;
   --json-boolean: #6d28d9;
-  --json-null: #be123c;
+  --json-null: #c81e1e;
 
-  /* Scrollbar Tokens (Light) */
-  --scrollbar-track: #f1f5f9;
-  --scrollbar-thumb: #cbd5e1;
-  --scrollbar-thumb-hover: #94a3b8;
+  /* Scrollbar Tokens (Daylight Paper) */
+  --scrollbar-track: #f4f3ef;
+  --scrollbar-thumb: #cac8be;
+  --scrollbar-thumb-hover: #a8a599;
 }
 
 .dark {
-  --background: #0f1117;
-  --foreground: #f1f5f9;
-  --surface: #141720;
-  --card: #181c26;
-  --card-foreground: #f1f5f9;
-  --popover: #1d2230;
-  --popover-foreground: #f1f5f9;
-  --primary: #38bdf8;
-  --primary-foreground: #082f49;
-  --secondary: #202636;
-  --secondary-foreground: #e2e8f0;
-  --muted: #1a1f2c;
-  --muted-foreground: #94a3b8;
-  --placeholder: #64748b;
-  --accent: #22293a;
-  --accent-foreground: #7dd3fc;
-  --destructive: #ef4444;
-  --destructive-foreground: #fef2f2;
-  --border: #262c3d;
-  --input: #2e354a;
-  --ring: #38bdf8;
+  /* Obsidian Craft — Neutral Graphite Dark (Linear / Zed / Vercel vibe) */
+  --background: #0c0c0e;
+  --foreground: #efeff1;
+  --surface: #111114;
+  --card: #16161a;
+  --card-foreground: #efeff1;
+  --popover: #1a1a20;
+  --popover-foreground: #efeff1;
+  --primary: #7c6af6;
+  --primary-foreground: #ffffff;
+  --secondary: #1e1e24;
+  --secondary-foreground: #e4e4e7;
+  --muted: #18181d;
+  --muted-foreground: #9a9aa6;
+  --placeholder: #5c5c68;
+  --accent: #1e1e24;
+  --accent-foreground: #efeff1;
+  --destructive: #f25c54;
+  --destructive-foreground: #fff5f5;
+  --border: #26262c;
+  --input: #3b3b45;
+  --ring: #7c6af6;
 
-  /* JSON Syntax Tokens (Dark — High-Visibility WCAG AA/AAA) */
-  --json-key: #7dd3fc;
+  /* JSON Syntax Tokens (Obsidian Craft) */
+  --json-key: #b4b4c7;
   --json-string: #6ee7b7;
-  --json-number: #fcd34d;
-  --json-boolean: #c4b5fd;
-  --json-null: #fda4af;
+  --json-number: #f8c471;
+  --json-boolean: #a78bfa;
+  --json-null: #f27b76;
 
-  /* Scrollbar Tokens (Dark) */
-  --scrollbar-track: #0f1117;
-  --scrollbar-thumb: #2e354a;
-  --scrollbar-thumb-hover: #475569;
+  /* Scrollbar Tokens (Obsidian Craft) */
+  --scrollbar-track: #0c0c0e;
+  --scrollbar-thumb: #2c2c35;
+  --scrollbar-thumb-hover: #42424f;
 }
 
 @layer base {

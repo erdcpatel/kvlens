@@ -1,8 +1,10 @@
 import { KeyRound } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { KeyInspectorPanel } from '@/features/inspector/KeyInspectorSheet';
 import { buildKeyMatcher } from '@/lib/matchers';
 import { useConnectionStore } from '@/stores/connection-store';
+import { useUiStore } from '@/stores/ui-store';
 import { BulkDeleteDialog } from './BulkDeleteDialog';
 import { ExportKeysDialog } from './ExportKeysDialog';
 import { KeysTable } from './KeysTable';
@@ -14,6 +16,9 @@ import { SelectionActionBar } from './SelectionActionBar';
 
 export default function KeysWorkspace() {
   const activeConnectionId = useConnectionStore((s) => s.activeConnectionId);
+  const activeDetailKey = useUiStore((s) => s.activeDetailKey);
+  const setActiveDetailKey = useUiStore((s) => s.setActiveDetailKey);
+
   const keys = useKeysStore((s) => s.keys);
   const searchQuery = useKeysStore((s) => s.searchQuery);
   const searchScope = useKeysStore((s) => s.searchScope);
@@ -69,6 +74,45 @@ export default function KeysWorkspace() {
     });
   }, [keys, searchQuery, searchScope, ttlFilter, sortBy, sortDir]);
 
+  // ArrowUp / ArrowDown navigation through visible keys + Escape to close docked inspector
+  useEffect(() => {
+    if (!activeConnectionId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key === 'Escape' && activeDetailKey) {
+        // Let Radix dialogs handle Escape first if open
+        if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+        e.preventDefault();
+        setActiveDetailKey(null);
+        return;
+      }
+
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && visibleKeys.length > 0) {
+        if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+        e.preventDefault();
+        const currentIdx = activeDetailKey
+          ? visibleKeys.findIndex((k) => k.name === activeDetailKey)
+          : -1;
+        const nextIdx =
+          e.key === 'ArrowDown'
+            ? Math.min(visibleKeys.length - 1, currentIdx + 1)
+            : Math.max(0, currentIdx <= 0 ? 0 : currentIdx - 1);
+        const nextKey = visibleKeys[nextIdx]?.name;
+        if (nextKey && nextKey !== activeDetailKey) {
+          setActiveDetailKey(nextKey);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeConnectionId, activeDetailKey, setActiveDetailKey, visibleKeys]);
+
   if (!activeConnectionId) {
     return (
       <div className="flex flex-1 items-center justify-center p-6" data-testid="workspace-keys">
@@ -90,13 +134,25 @@ export default function KeysWorkspace() {
         onOpenBulkDelete={() => setBulkDeleteOpen(true)}
       />
 
-      {viewMode === 'table' ? (
-        <KeysTable visibleKeys={visibleKeys} />
-      ) : (
-        <KeysTree visibleKeys={visibleKeys} />
-      )}
+      {/* Master-Detail Split Pane */}
+      <div className="flex min-h-0 flex-1 flex-row overflow-hidden">
+        {/* Left: Keys Table / Tree */}
+        <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+          {viewMode === 'table' ? (
+            <KeysTable visibleKeys={visibleKeys} />
+          ) : (
+            <KeysTree visibleKeys={visibleKeys} />
+          )}
+          <SelectionActionBar />
+        </div>
 
-      <SelectionActionBar />
+        {/* Right: Docked Inspector Pane (zero blurred backdrop) */}
+        {activeDetailKey ? (
+          <div className="w-[46%] min-w-[360px] max-w-[640px] shrink-0 overflow-hidden border-l border-border">
+            <KeyInspectorPanel mode="docked" />
+          </div>
+        ) : null}
+      </div>
 
       <NamespaceHygieneDialog open={namespacesOpen} onOpenChange={setNamespacesOpen} />
       <ExportKeysDialog open={exportOpen} onOpenChange={setExportOpen} />

@@ -230,15 +230,15 @@ export function KeysTable({ visibleKeys }: KeysTableProps) {
                     </td>
                     <td
                       className={cn(
-                        'w-28 px-3 font-mono text-[11px]',
+                        'w-28 px-3 font-mono text-[11px] tabular-nums',
                         item.ttl === -1
-                          ? 'text-emerald-700 dark:text-emerald-400'
+                          ? 'text-muted-foreground/70'
                           : item.ttl === -2 || (item.ttl > 0 && item.ttl < 60)
-                            ? 'font-semibold text-red-700 dark:text-red-400'
-                            : 'font-medium text-amber-800 dark:text-amber-300',
+                            ? 'font-semibold text-destructive'
+                            : 'font-medium text-amber-700 dark:text-amber-400',
                       )}
                     >
-                      {formatTtl(item.ttl)}
+                      {item.ttl === -1 ? '∞' : formatTtl(item.ttl)}
                     </td>
                     <td
                       className="w-28 px-3 text-right"

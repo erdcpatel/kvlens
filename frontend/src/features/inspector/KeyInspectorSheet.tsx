@@ -1,4 +1,4 @@
-import { Clock, CopyPlus, Download, Loader2, RefreshCw, Save, Trash2 } from 'lucide-react';
+import { Clock, CopyPlus, Download, Loader2, RefreshCw, Save, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { CopyButton } from '@/components/shared/CopyButton';
@@ -56,7 +56,7 @@ function tryFormatJson(val: string): { formatted: string; isJson: boolean } {
   return { formatted: val, isJson: false };
 }
 
-export function KeyInspectorSheet() {
+export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet' }) {
   const activeDetailKey = useUiStore((s) => s.activeDetailKey);
   const setActiveDetailKey = useUiStore((s) => s.setActiveDetailKey);
   const openKeyCreate = useUiStore((s) => s.openKeyCreate);
@@ -333,163 +333,251 @@ export function KeyInspectorSheet() {
     );
   };
 
-  return (
+  const inspectorBody = (
     <>
-      <Sheet open={Boolean(activeDetailKey)} onOpenChange={(o) => !o && setActiveDetailKey(null)}>
-        <SheetContent data-testid="key-inspector-sheet">
-          <SheetHeader>
-            <div className="flex items-center gap-2">
-              <SheetTitle title={activeDetailKey ?? ''}>{activeDetailKey}</SheetTitle>
+      {mode === 'docked' ? (
+        <div className="flex shrink-0 flex-col gap-1 border-b border-border px-4 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <h2
+                className="truncate font-mono text-sm font-semibold text-foreground"
+                title={activeDetailKey ?? ''}
+              >
+                {activeDetailKey}
+              </h2>
               {activeDetailKey ? (
-                <CopyButton value={activeDetailKey} label="" className="size-6 px-0" />
+                <CopyButton value={activeDetailKey} label="" className="size-6 shrink-0 px-0" />
               ) : null}
             </div>
-            <SheetDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">
-              {detail ? (
-                <>
-                  <TypeBadge type={detail.type} />
-                  <span className="font-mono text-[11px]">TTL: {formatTtl(detail.ttl)}</span>
-                  {detail.memory_bytes !== null && detail.memory_bytes !== undefined ? (
-                    <>
-                      <span className="text-border">·</span>
-                      <span className="font-mono text-[11px]">
-                        Mem: {formatBytes(detail.memory_bytes)}
-                      </span>
-                    </>
-                  ) : null}
-                  {detail.length !== null && detail.length !== undefined ? (
-                    <>
-                      <span className="text-border">·</span>
-                      <span className="font-mono text-[11px]">
-                        Len: {formatNumber(detail.length)}
-                      </span>
-                    </>
-                  ) : null}
-                  {detail.idle_time_seconds !== null && detail.idle_time_seconds !== undefined ? (
-                    <>
-                      <span className="text-border">·</span>
-                      <span
-                        className="font-mono text-[11px] text-muted-foreground"
-                        title="Time since last access (OBJECT IDLETIME)"
-                      >
-                        Idle: {formatIdleTime(detail.idle_time_seconds)}
-                      </span>
-                    </>
-                  ) : null}
-                  {detail.encoding ? (
-                    <span className="rounded border border-border bg-muted/60 px-1.5 py-0 font-mono text-[10px] text-muted-foreground">
-                      {detail.encoding}
-                    </span>
-                  ) : null}
-                </>
-              ) : (
-                <span>Loading metadata...</span>
-              )}
-            </SheetDescription>
-          </SheetHeader>
-
-          {/* Action & TTL bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-5 py-2.5 text-xs">
-            <div className="flex items-center gap-1.5">
-              <Clock className="size-3.5 text-muted-foreground" />
-              <Input
-                type="number"
-                min={1}
-                disabled={isReadOnly || savingTtl}
-                value={ttlInput}
-                onChange={(e) => setTtlInput(e.target.value)}
-                placeholder="TTL (sec)"
-                className="h-7 w-24 text-xs"
-              />
-              {!isReadOnly ? (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-7 px-2 text-[11px]"
-                    disabled={savingTtl || !ttlInput || Number(ttlInput) <= 0}
-                    onClick={() => void handleSaveTtl(Number(ttlInput))}
-                  >
-                    Set TTL
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 px-2 text-[11px]"
-                    disabled={savingTtl || detail?.ttl === -1}
-                    onClick={() => void handleSaveTtl(-1)}
-                  >
-                    Persist
-                  </Button>
-                </>
-              ) : null}
-            </div>
-
-            <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 px-2 text-[11px]"
-                onClick={() => void loadDetail()}
-                disabled={loading}
-              >
-                <RefreshCw className={`size-3 ${loading ? 'animate-spin' : ''}`} />
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 px-2 text-[11px]"
-                disabled={downloading}
-                onClick={() => void handleDownload()}
-              >
-                <Download className="size-3" />
-                <span>Download</span>
-              </Button>
-              {!isReadOnly && activeDetailKey ? (
-                <>
-                  {detail?.type?.toLowerCase() !== 'stream' ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-7 px-2 text-[11px]"
-                      onClick={() => openKeyCreate(activeDetailKey)}
-                    >
-                      <CopyPlus className="size-3" />
-                      <span>Duplicate</span>
-                    </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    className="h-7 px-2 text-[11px]"
-                    onClick={() => setConfirmDeleteOpen(true)}
-                    data-testid="inspector-delete-btn"
-                  >
-                    <Trash2 className="size-3" />
-                  </Button>
-                </>
-              ) : null}
-            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
+              aria-label="Close inspector"
+              onClick={() => setActiveDetailKey(null)}
+              data-testid="inspector-close-btn"
+            >
+              <X className="size-3.5" />
+            </Button>
           </div>
-
-          <div className="min-h-0 flex-1 overflow-y-auto p-5">
-            {loading && !detail ? (
-              <div className="flex items-center justify-center py-16 text-xs text-muted-foreground">
-                <Loader2 className="mr-2 size-4 animate-spin text-primary" />
-                Loading key value...
-              </div>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+            {detail ? (
+              <>
+                <TypeBadge type={detail.type} />
+                <span className="font-mono text-[11px] tabular-nums">
+                  TTL: {formatTtl(detail.ttl)}
+                </span>
+                {detail.memory_bytes !== null && detail.memory_bytes !== undefined ? (
+                  <>
+                    <span className="text-border">·</span>
+                    <span className="font-mono text-[11px] tabular-nums">
+                      Mem: {formatBytes(detail.memory_bytes)}
+                    </span>
+                  </>
+                ) : null}
+                {detail.length !== null && detail.length !== undefined ? (
+                  <>
+                    <span className="text-border">·</span>
+                    <span className="font-mono text-[11px] tabular-nums">
+                      Len: {formatNumber(detail.length)}
+                    </span>
+                  </>
+                ) : null}
+                {detail.idle_time_seconds !== null && detail.idle_time_seconds !== undefined ? (
+                  <>
+                    <span className="text-border">·</span>
+                    <span
+                      className="font-mono text-[11px] tabular-nums text-muted-foreground"
+                      title="Time since last access (OBJECT IDLETIME)"
+                    >
+                      Idle: {formatIdleTime(detail.idle_time_seconds)}
+                    </span>
+                  </>
+                ) : null}
+                {detail.encoding ? (
+                  <span className="rounded border border-border bg-muted/60 px-1.5 py-0 font-mono text-[10px] text-muted-foreground">
+                    {detail.encoding}
+                  </span>
+                ) : null}
+              </>
             ) : (
-              renderValue()
+              <span className="text-xs">Loading metadata…</span>
             )}
           </div>
-        </SheetContent>
-      </Sheet>
+        </div>
+      ) : (
+        <SheetHeader>
+          <div className="flex items-center gap-2">
+            <SheetTitle title={activeDetailKey ?? ''}>{activeDetailKey}</SheetTitle>
+            {activeDetailKey ? (
+              <CopyButton value={activeDetailKey} label="" className="size-6 px-0" />
+            ) : null}
+          </div>
+          <SheetDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">
+            {detail ? (
+              <>
+                <TypeBadge type={detail.type} />
+                <span className="font-mono text-[11px] tabular-nums">
+                  TTL: {formatTtl(detail.ttl)}
+                </span>
+                {detail.memory_bytes !== null && detail.memory_bytes !== undefined ? (
+                  <>
+                    <span className="text-border">·</span>
+                    <span className="font-mono text-[11px] tabular-nums">
+                      Mem: {formatBytes(detail.memory_bytes)}
+                    </span>
+                  </>
+                ) : null}
+                {detail.length !== null && detail.length !== undefined ? (
+                  <>
+                    <span className="text-border">·</span>
+                    <span className="font-mono text-[11px] tabular-nums">
+                      Len: {formatNumber(detail.length)}
+                    </span>
+                  </>
+                ) : null}
+                {detail.idle_time_seconds !== null && detail.idle_time_seconds !== undefined ? (
+                  <>
+                    <span className="text-border">·</span>
+                    <span
+                      className="font-mono text-[11px] tabular-nums text-muted-foreground"
+                      title="Time since last access (OBJECT IDLETIME)"
+                    >
+                      Idle: {formatIdleTime(detail.idle_time_seconds)}
+                    </span>
+                  </>
+                ) : null}
+                {detail.encoding ? (
+                  <span className="rounded border border-border bg-muted/60 px-1.5 py-0 font-mono text-[10px] text-muted-foreground">
+                    {detail.encoding}
+                  </span>
+                ) : null}
+              </>
+            ) : (
+              <span>Loading metadata…</span>
+            )}
+          </SheetDescription>
+        </SheetHeader>
+      )}
+
+      {/* Action & TTL bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/25 px-4 py-2 text-xs">
+        <div className="flex items-center gap-1.5">
+          <Clock className="size-3.5 text-muted-foreground" />
+          <Input
+            type="number"
+            min={1}
+            disabled={isReadOnly || savingTtl}
+            value={ttlInput}
+            onChange={(e) => setTtlInput(e.target.value)}
+            placeholder="TTL (s)"
+            className="h-7 w-20 text-xs tabular-nums"
+          />
+          {!isReadOnly ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 px-2 text-[11px]"
+                disabled={savingTtl || !ttlInput || Number(ttlInput) <= 0}
+                onClick={() => void handleSaveTtl(Number(ttlInput))}
+              >
+                Set
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-[11px]"
+                disabled={savingTtl || detail?.ttl === -1}
+                onClick={() => void handleSaveTtl(-1)}
+              >
+                Persist
+              </Button>
+            </>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-1">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 px-2 text-[11px]"
+            onClick={() => void loadDetail()}
+            disabled={loading}
+            title="Refresh key value"
+          >
+            <RefreshCw className={`size-3 ${loading ? 'animate-spin' : ''}`} />
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 px-2 text-[11px]"
+            disabled={downloading}
+            onClick={() => void handleDownload()}
+            title="Download value"
+          >
+            <Download className="size-3" />
+          </Button>
+          {!isReadOnly && activeDetailKey ? (
+            <>
+              {detail?.type?.toLowerCase() !== 'stream' ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2 text-[11px]"
+                  onClick={() => openKeyCreate(activeDetailKey)}
+                  title="Duplicate key"
+                >
+                  <CopyPlus className="size-3" />
+                  <span className="hidden 2xl:inline">Duplicate</span>
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                className="h-7 px-2 text-[11px]"
+                onClick={() => setConfirmDeleteOpen(true)}
+                data-testid="inspector-delete-btn"
+                title="Delete key"
+              >
+                <Trash2 className="size-3" />
+              </Button>
+            </>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        {loading && !detail ? (
+          <div className="flex items-center justify-center py-16 text-xs text-muted-foreground">
+            <Loader2 className="mr-2 size-4 animate-spin text-primary" />
+            Loading key value...
+          </div>
+        ) : (
+          renderValue()
+        )}
+      </div>
+    </>
+  );
+
+  return (
+    <>
+      {mode === 'docked' ? (
+        <aside className="flex h-full min-w-0 flex-col bg-card" data-testid="key-inspector-sheet">
+          {inspectorBody}
+        </aside>
+      ) : (
+        <Sheet open={Boolean(activeDetailKey)} onOpenChange={(o) => !o && setActiveDetailKey(null)}>
+          <SheetContent data-testid="key-inspector-sheet">{inspectorBody}</SheetContent>
+        </Sheet>
+      )}
 
       <AlertDialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
         <AlertDialogContent>
@@ -526,4 +614,8 @@ export function KeyInspectorSheet() {
       </AlertDialog>
     </>
   );
+}
+
+export function KeyInspectorSheet() {
+  return <KeyInspectorPanel mode="sheet" />;
 }

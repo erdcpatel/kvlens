@@ -31,39 +31,40 @@ export function Sidebar() {
 
   return (
     <aside
-      className="flex h-full w-68 shrink-0 flex-col border-r border-border bg-surface/90"
+      className="flex h-full w-56 shrink-0 flex-col border-r border-border bg-surface"
       data-testid="sidebar"
     >
-      <div className="flex items-center justify-between border-b border-border px-3 py-2.5">
-        <div className="flex items-center gap-2">
-          <img src="/kvlens-icon.svg" alt="KVLens" className="size-5" />
-          <span className="text-sm font-bold tracking-tight text-foreground">KVLens</span>
+      <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-2.5">
+        <div className="flex items-center gap-1.5">
+          <img src="/kvlens-icon.svg" alt="KVLens" className="size-4.5" />
+          <span className="text-[13px] font-semibold tracking-tight text-foreground">KVLens</span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-sm"
+                className="size-6"
                 aria-label="Reload YAML config"
                 onClick={() => void reloadConfig()}
                 data-testid="reload-yaml-btn"
               >
-                <RefreshCw className="size-3.5" />
+                <RefreshCw className="size-3" />
               </Button>
             </TooltipTrigger>
             <TooltipContent>Reload connections.yaml</TooltipContent>
           </Tooltip>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
-            className="h-7 px-2 text-xs"
+            className="h-6 px-1.5 text-[11px] font-medium"
             onClick={openCreateConnection}
             data-testid="add-connection-btn"
           >
-            <Plus className="size-3.5" />
+            <Plus className="size-3" />
             <span>Add</span>
           </Button>
         </div>

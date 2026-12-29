@@ -3,6 +3,7 @@ import { setupIcons } from "./icons.js";
 import { showToast } from "./toast.js";
 import { openKeyDetail, closeKeyDetail } from "./inspector.js";
 import { triggerDeleteConfirmation } from "./actions.js";
+import { showConfirmDialog, showPromptDialog } from "./dialog.js";
 import {
   initNamespaceHygieneModal,
   openNamespaceHygieneStudio
@@ -30,6 +31,7 @@ export function removeKeySurgically(keyName) {
   // 2. Surgically remove from loaded keys array and set
   state.keysTableRows = (state.keysTableRows || []).filter(r => r.key !== keyName);
   state.loadedKeysSet.delete(keyName);
+  if (state.selectedKeys) state.selectedKeys.delete(keyName);
 
   // 3. Decrement counters
   state.totalScanned = state.loadedKeysSet.size;
@@ -53,6 +55,96 @@ export function removeKeySurgically(keyName) {
   // 5. Re-render current keys view and refresh telemetry
   renderKeysView();
   updateScanUI();
+  updateMultiSelectBar();
+}
+
+export function addKeySurgically({ name, type, ttl }) {
+  if (!name) return;
+  const row = {
+    key: name,
+    type: (type || "string").toLowerCase(),
+    ttl_seconds: (typeof ttl === "number" && ttl > 0) ? ttl : -1
+  };
+  const existingIdx = (state.keysTableRows || []).findIndex(r => r.key === name);
+  if (existingIdx >= 0) {
+    state.keysTableRows[existingIdx] = row;
+  } else {
+    state.keysTableRows = [row, ...(state.keysTableRows || [])];
+    state.loadedKeysSet.add(name);
+    state.totalScanned = state.loadedKeysSet.size;
+    if (typeof state.dbTotalKeys === "number") state.dbTotalKeys += 1;
+    if (state.lastStatus && typeof state.lastStatus.dbsize === "number") {
+      state.lastStatus.dbsize += 1;
+      const keyspaceTopVal = document.querySelector("#btnOpenKeyspaceTop .vital-val");
+      if (keyspaceTopVal) keyspaceTopVal.textContent = state.lastStatus.dbsize.toLocaleString();
+    }
+  }
+  const tabBadgeKeys = document.getElementById("tabBadgeKeys");
+  if (tabBadgeKeys) tabBadgeKeys.textContent = state.totalScanned.toLocaleString();
+  renderKeysView();
+  updateScanUI();
+}
+
+function getSavedFiltersStorageKey() {
+  const cid = state.selectedConnectionId || "global";
+  return `redis_insight_saved_filters_${cid}`;
+}
+
+export function loadSavedFilterPresets() {
+  try {
+    const raw = localStorage.getItem(getSavedFiltersStorageKey());
+    const parsed = raw ? JSON.parse(raw) : [];
+    state.savedFilterPresets = Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    state.savedFilterPresets = [];
+  }
+  renderSavedFilterChips();
+}
+
+function persistSavedFilterPresets() {
+  try {
+    localStorage.setItem(getSavedFiltersStorageKey(), JSON.stringify(state.savedFilterPresets || []));
+  } catch (_) {}
+}
+
+export function renderSavedFilterChips() {
+  const listEl = document.getElementById("savedFilterChipsList");
+  if (!listEl) return;
+  const presets = state.savedFilterPresets || [];
+  if (presets.length === 0) {
+    listEl.innerHTML = `<span class="saved-filter-empty">No saved views yet</span>`;
+    return;
+  }
+  listEl.innerHTML = presets.map(p => `
+    <span class="saved-filter-chip" data-preset-id="${escapeHtml(p.id)}" title="Pattern: ${escapeHtml(p.pattern || "*")} · Type: ${escapeHtml(p.type || "all")} · TTL: ${escapeHtml(p.ttlFilter || "all")}">
+      <button type="button" class="saved-filter-apply" data-preset-id="${escapeHtml(p.id)}">${escapeHtml(p.name)}</button>
+      <button type="button" class="saved-filter-remove" data-preset-id="${escapeHtml(p.id)}" title="Remove saved view">&times;</button>
+    </span>
+  `).join("");
+}
+
+export function updateMultiSelectBar() {
+  const bar = document.getElementById("multiSelectActionBar");
+  const countEl = document.getElementById("multiSelectCountText");
+  const unlinkBtn = document.getElementById("btnMultiUnlink");
+  const ttlBtn = document.getElementById("btnMultiSetTtl");
+  if (!bar) return;
+
+  const count = state.selectedKeys ? state.selectedKeys.size : 0;
+  const isReadOnly = Boolean(state.lastStatus?.read_only);
+  bar.style.display = count > 0 ? "flex" : "none";
+  if (countEl) countEl.textContent = `${count.toLocaleString()} key${count === 1 ? "" : "s"} selected`;
+  if (unlinkBtn) unlinkBtn.style.display = isReadOnly ? "none" : "";
+  if (ttlBtn) ttlBtn.style.display = isReadOnly ? "none" : "";
+
+  const selectAllCb = document.getElementById("keysSelectAllCheckbox");
+  if (selectAllCb) {
+    const displayed = getFilteredKeysRows();
+    const allChecked = displayed.length > 0 && displayed.every(r => state.selectedKeys.has(r.key));
+    const someChecked = displayed.some(r => state.selectedKeys.has(r.key));
+    selectAllCb.checked = allChecked;
+    selectAllCb.indeterminate = !allChecked && someChecked;
+  }
 }
 
 export async function resetAndScan() {
@@ -65,6 +157,9 @@ export async function resetAndScan() {
   state.totalScanned = 0;
   state.keysTableRows = [];
   state.loadedKeysSet.clear();
+  if (state.selectedKeys) state.selectedKeys.clear();
+  state.lastSelectedKey = null;
+  updateMultiSelectBar();
   state.treeInitialized = false;
   state.treeExpandedPaths.clear();
   if (state.treeFolderPageLimits) state.treeFolderPageLimits.clear();
@@ -640,8 +735,13 @@ function renderTableRowHtml(r) {
          <span>⏳</span> ${r.ttl_seconds}s
        </span>`;
 
+  const isSelected = Boolean(state.selectedKeys && state.selectedKeys.has(r.key));
+
   return `
-    <tr class="key-row" data-key="${encodedKey}" style="border-bottom: 1px solid rgba(255,255,255,0.04); cursor: pointer; height: ${VIRTUAL_ROW_HEIGHT}px;">
+    <tr class="key-row${isSelected ? " row-selected" : ""}" data-key="${encodedKey}" style="border-bottom: 1px solid rgba(255,255,255,0.04); cursor: pointer; height: ${VIRTUAL_ROW_HEIGHT}px;">
+      <td style="padding: 0.5rem 0.5rem 0.5rem 0.85rem; width: 34px; text-align: center;">
+        <input type="checkbox" class="key-row-checkbox" data-key="${encodedKey}" ${isSelected ? "checked" : ""} aria-label="Select key ${escapeHtml(r.key)}">
+      </td>
       <td style="padding: 0.65rem 1rem; font-family: var(--font-mono); font-size: 0.85rem; color: var(--accent-primary); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 380px;">
         <span class="btn-inspect-key" data-key="${encodedKey}" title="${escapeHtml(r.key)}">${escapeHtml(r.key)}</span>
       </td>
@@ -651,7 +751,7 @@ function renderTableRowHtml(r) {
       <td style="padding: 0.65rem 1rem; font-size: 0.8rem;">
         ${ttlExpirationHtml}
       </td>
-      <td style="padding: 0.65rem 1rem; text-align: right;" onclick="event.stopPropagation()">
+      <td style="padding: 0.65rem 1rem; text-align: right;">
         ${actionHtml}
       </td>
     </tr>
@@ -749,6 +849,9 @@ export function renderKeysFlatTable() {
         <table class="data-table" style="width: 100%; border-collapse: collapse;">
           <thead>
             <tr>
+              <th style="position: sticky; top: 0; background: var(--bg-surface); z-index: 20; padding: 0.75rem 0.5rem 0.75rem 0.85rem; border-bottom: 1px solid var(--border-subtle); width: 34px; text-align: center;">
+                <input type="checkbox" id="keysSelectAllCheckbox" title="Select all visible keys" aria-label="Select all visible keys">
+              </th>
               <th style="position: sticky; top: 0; background: var(--bg-surface); z-index: 20; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); font-size: 0.75rem; text-align: left;">KEY (CLICK TO VIEW)</th>
               <th style="position: sticky; top: 0; background: var(--bg-surface); z-index: 20; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); font-size: 0.75rem; text-align: left;">TYPE</th>
               <th style="position: sticky; top: 0; background: var(--bg-surface); z-index: 20; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); font-size: 0.75rem; text-align: left;">TTL / EXPIRATION</th>
@@ -775,6 +878,9 @@ export function renderKeysFlatTable() {
         <table class="data-table" style="width: 100%; border-collapse: collapse;">
           <thead>
             <tr>
+              <th style="position: sticky; top: 0; background: var(--bg-surface); z-index: 20; padding: 0.75rem 0.5rem 0.75rem 0.85rem; border-bottom: 1px solid var(--border-subtle); width: 34px; text-align: center;">
+                <input type="checkbox" id="keysSelectAllCheckbox" title="Select all visible keys" aria-label="Select all visible keys">
+              </th>
               <th style="position: sticky; top: 0; background: var(--bg-surface); z-index: 20; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); font-size: 0.75rem; text-align: left;">KEY (CLICK TO VIEW)</th>
               <th style="position: sticky; top: 0; background: var(--bg-surface); z-index: 20; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); font-size: 0.75rem; text-align: left;">TYPE</th>
               <th style="position: sticky; top: 0; background: var(--bg-surface); z-index: 20; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); font-size: 0.75rem; text-align: left;">TTL / EXPIRATION</th>
@@ -782,9 +888,9 @@ export function renderKeysFlatTable() {
             </tr>
           </thead>
           <tbody id="keysTableBody">
-            <tr class="virtual-spacer-top" style="height: 0px; border: none; padding: 0;"><td colspan="4" style="height: 0px; padding: 0; border: none;"></td></tr>
+            <tr class="virtual-spacer-top" style="height: 0px; border: none; padding: 0;"><td colspan="5" style="height: 0px; padding: 0; border: none;"></td></tr>
             ${rowsToDisplay.slice(0, initialEnd).map(renderTableRowHtml).join("")}
-            <tr class="virtual-spacer-bottom" style="height: ${initialBottomSpacer}px; border: none; padding: 0;"><td colspan="4" style="height: ${initialBottomSpacer}px; padding: 0; border: none;"></td></tr>
+            <tr class="virtual-spacer-bottom" style="height: ${initialBottomSpacer}px; border: none; padding: 0;"><td colspan="5" style="height: ${initialBottomSpacer}px; padding: 0; border: none;"></td></tr>
           </tbody>
         </table>
       </div>
@@ -812,9 +918,9 @@ export function renderKeysFlatTable() {
         const topSpacer = startIndex * VIRTUAL_ROW_HEIGHT;
         const bottomSpacer = Math.max(0, (totalRows - endIndex) * VIRTUAL_ROW_HEIGHT);
         tbody.innerHTML = `
-          <tr class="virtual-spacer-top" style="height: ${topSpacer}px; border: none; padding: 0;"><td colspan="4" style="height: ${topSpacer}px; padding: 0; border: none;"></td></tr>
+          <tr class="virtual-spacer-top" style="height: ${topSpacer}px; border: none; padding: 0;"><td colspan="5" style="height: ${topSpacer}px; padding: 0; border: none;"></td></tr>
           ${rowsToDisplay.slice(startIndex, endIndex).map(renderTableRowHtml).join("")}
-          <tr class="virtual-spacer-bottom" style="height: ${bottomSpacer}px; border: none; padding: 0;"><td colspan="4" style="height: ${bottomSpacer}px; padding: 0; border: none;"></td></tr>
+          <tr class="virtual-spacer-bottom" style="height: ${bottomSpacer}px; border: none; padding: 0;"><td colspan="5" style="height: ${bottomSpacer}px; padding: 0; border: none;"></td></tr>
         `;
       }
     }, { passive: true });
@@ -1459,7 +1565,52 @@ export function updateScanUI() {
 export function setupKeysEventListeners() {
   const container = document.getElementById("gridViewerContainer");
   if (container) {
+    container.addEventListener("change", (e) => {
+      if (e.target && e.target.id === "keysSelectAllCheckbox") {
+        const checked = e.target.checked;
+        const displayed = getFilteredKeysRows();
+        if (!state.selectedKeys) state.selectedKeys = new Set();
+        displayed.forEach(r => {
+          if (checked) state.selectedKeys.add(r.key);
+          else state.selectedKeys.delete(r.key);
+        });
+        container.querySelectorAll(".key-row-checkbox").forEach(cb => {
+          cb.checked = checked;
+          cb.closest("tr")?.classList.toggle("row-selected", checked);
+        });
+        updateMultiSelectBar();
+        return;
+      }
+    });
+
     container.addEventListener("click", (e) => {
+      const rowCb = e.target.closest(".key-row-checkbox");
+      if (rowCb) {
+        e.stopPropagation();
+        const k = decodeURIComponent(rowCb.getAttribute("data-key"));
+        if (!state.selectedKeys) state.selectedKeys = new Set();
+        const displayed = getFilteredKeysRows();
+        if (e.shiftKey && state.lastSelectedKey) {
+          const i1 = displayed.findIndex(r => r.key === state.lastSelectedKey);
+          const i2 = displayed.findIndex(r => r.key === k);
+          if (i1 >= 0 && i2 >= 0) {
+            const [lo, hi] = i1 < i2 ? [i1, i2] : [i2, i1];
+            for (let i = lo; i <= hi; i++) {
+              if (rowCb.checked) state.selectedKeys.add(displayed[i].key);
+              else state.selectedKeys.delete(displayed[i].key);
+            }
+            renderKeysView();
+            updateMultiSelectBar();
+            return;
+          }
+        }
+        if (rowCb.checked) state.selectedKeys.add(k);
+        else state.selectedKeys.delete(k);
+        state.lastSelectedKey = k;
+        rowCb.closest("tr")?.classList.toggle("row-selected", rowCb.checked);
+        updateMultiSelectBar();
+        return;
+      }
       const delBtn = e.target.closest(".btn-delete-key-table");
       if (delBtn) {
         e.stopPropagation();
@@ -1594,6 +1745,188 @@ export function setupKeysEventListeners() {
 
   const btnScanNext = document.getElementById("btnScanNext");
   if (btnScanNext) btnScanNext.addEventListener("click", () => scanNextBatch());
+
+  // Saved Filter Presets
+  const btnSaveFilter = document.getElementById("btnSaveCurrentFilter");
+  if (btnSaveFilter) {
+    btnSaveFilter.addEventListener("click", async () => {
+      const searchInput = document.getElementById("keySearchInput");
+      const currentPat = (searchInput?.value || state.currentPattern || "*").trim() || "*";
+      const suggested = currentPat !== "*" ? currentPat : `${state.currentType}:${state.currentTtlFilter}`;
+      const name = await showPromptDialog({
+        title: "Save Current Filter View",
+        message: `Save pattern "${currentPat}", type "${state.currentType}", TTL "${state.currentTtlFilter}" as a 1-click chip:`,
+        defaultValue: suggested,
+        placeholder: "e.g. Stale Sessions",
+        confirmText: "Save View"
+      });
+      if (!name || !name.trim()) return;
+      if (!state.savedFilterPresets) state.savedFilterPresets = [];
+      state.savedFilterPresets.push({
+        id: `preset_${Date.now()}`,
+        name: name.trim(),
+        pattern: currentPat,
+        type: state.currentType || "all",
+        ttlFilter: state.currentTtlFilter || "all"
+      });
+      persistSavedFilterPresets();
+      renderSavedFilterChips();
+      showToast(`Saved view "${name.trim()}"`, "success");
+    });
+  }
+
+  const chipsList = document.getElementById("savedFilterChipsList");
+  if (chipsList) {
+    chipsList.addEventListener("click", (e) => {
+      const rmBtn = e.target.closest(".saved-filter-remove");
+      if (rmBtn) {
+        const pid = rmBtn.dataset.presetId;
+        state.savedFilterPresets = (state.savedFilterPresets || []).filter(p => p.id !== pid);
+        persistSavedFilterPresets();
+        renderSavedFilterChips();
+        return;
+      }
+      const applyBtn = e.target.closest(".saved-filter-apply");
+      if (applyBtn) {
+        const pid = applyBtn.dataset.presetId;
+        const preset = (state.savedFilterPresets || []).find(p => p.id === pid);
+        if (!preset) return;
+        const inp = document.getElementById("keySearchInput");
+        if (inp) inp.value = preset.pattern || "*";
+        state.currentPattern = preset.pattern || "*";
+        state.localFilterQuery = preset.pattern || "*";
+        state.currentType = preset.type || "all";
+        state.currentTtlFilter = preset.ttlFilter || "all";
+
+        const typeGroup = document.getElementById("typeFilterGroup");
+        if (typeGroup) {
+          typeGroup.querySelectorAll(".type-tab").forEach(b => {
+            b.classList.toggle("active", b.dataset.type === state.currentType);
+          });
+        }
+        const ttlSel = document.getElementById("ttlFilterSelect");
+        if (ttlSel) ttlSel.value = state.currentTtlFilter;
+
+        renderKeysView();
+        updateSearchScopeUI();
+        showToast(`Applied view "${preset.name}"`, "info", 1800);
+      }
+    });
+  }
+
+  // Multi-Select Floating Action Bar
+  document.getElementById("btnMultiClear")?.addEventListener("click", () => {
+    if (state.selectedKeys) state.selectedKeys.clear();
+    state.lastSelectedKey = null;
+    renderKeysView();
+    updateMultiSelectBar();
+  });
+
+  document.getElementById("btnMultiExportCsv")?.addEventListener("click", () => {
+    const keys = Array.from(state.selectedKeys || []);
+    if (!keys.length) return;
+    const rowsMap = new Map((state.keysTableRows || []).map(r => [r.key, r]));
+    const lines = ["key,type,ttl_seconds"];
+    keys.forEach(k => {
+      const r = rowsMap.get(k) || { type: "", ttl_seconds: "" };
+      lines.push(`"${String(k).replace(/"/g, '""')}",${r.type},${r.ttl_seconds}`);
+    });
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `redis-selected-keys-${keys.length}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${keys.length} selected key(s) to CSV`, "success");
+  });
+
+  document.getElementById("btnMultiSetTtl")?.addEventListener("click", async () => {
+    if (state.lastStatus?.read_only) {
+      showToast("TTL modification is disabled in Read-Only mode.", "warning");
+      return;
+    }
+    const keys = Array.from(state.selectedKeys || []);
+    if (!keys.length) return;
+    const raw = await showPromptDialog({
+      title: `Set TTL for ${keys.length} Selected Key(s)`,
+      message: "Enter TTL in seconds (-1 to persist with no expiration):",
+      defaultValue: "3600",
+      placeholder: "Seconds (e.g. 3600 or -1)",
+      inputType: "number",
+      confirmText: "Apply TTL"
+    });
+    if (raw === null) return;
+    const seconds = parseInt(raw.trim(), 10);
+    if (isNaN(seconds) || seconds === 0 || seconds < -1) {
+      showToast("TTL must be -1 (persist) or a positive integer.", "warning");
+      return;
+    }
+    try {
+      const res = await fetch("/api/keys/batch/ttl", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ keys, seconds })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Batch TTL update failed");
+      const keySet = new Set(keys);
+      (state.keysTableRows || []).forEach(r => {
+        if (keySet.has(r.key)) r.ttl_seconds = seconds > 0 ? seconds : -1;
+      });
+      renderKeysView();
+      showToast(`Updated TTL for ${data.updated} key(s)${data.failed ? ` (${data.failed} failed)` : ""}`, "success");
+    } catch (err) {
+      showToast("Error updating TTL: " + err.message, "error");
+    }
+  });
+
+  document.getElementById("btnMultiUnlink")?.addEventListener("click", async () => {
+    if (state.lastStatus?.read_only) {
+      showToast("Key deletion is disabled in Read-Only mode.", "warning");
+      return;
+    }
+    const keys = Array.from(state.selectedKeys || []);
+    if (!keys.length) return;
+    const activeEnv = (state.lastStatus?.env || "LOCAL").toUpperCase();
+    let confirmedEnv = null;
+    if (activeEnv === "PROD") {
+      const typed = await showPromptDialog({
+        title: `Unlink ${keys.length} Selected Keys (PROD)`,
+        message: "Type PROD to permanently unlink the selected keys:",
+        placeholder: "Type PROD",
+        confirmText: "Unlink Selected"
+      });
+      if (!typed || typed.trim().toUpperCase() !== "PROD") {
+        showToast("Cancelled: must type PROD to confirm.", "warning");
+        return;
+      }
+      confirmedEnv = "PROD";
+    } else {
+      const ok = await showConfirmDialog({
+        title: `Unlink ${keys.length} Selected Key(s)?`,
+        message: `These keys will be non-blockingly unlinked from ${activeEnv}.`,
+        confirmText: "Unlink Selected",
+        isDanger: true
+      });
+      if (!ok) return;
+    }
+    try {
+      const res = await fetch("/api/keys/batch/unlink", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ keys, confirmed_env: confirmedEnv })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Batch unlink failed");
+      keys.forEach(k => removeKeySurgically(k));
+      state.selectedKeys.clear();
+      updateMultiSelectBar();
+      showToast(`Unlinked ${data.unlinked_count} selected key(s)`, "success");
+    } catch (err) {
+      showToast("Error unlinking keys: " + err.message, "error");
+    }
+  });
 
   const btnResetScan = document.getElementById("btnResetScan");
   if (btnResetScan) btnResetScan.addEventListener("click", () => {

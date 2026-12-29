@@ -20,16 +20,38 @@ export function triggerDeleteConfirmation(keyName, onSuccess) {
   const modal = document.getElementById("deleteKeyConfirmModal");
   const targetBadge = document.getElementById("deleteKeyTargetName");
   const inputConfirm = document.getElementById("inputConfirmDelete");
+  const typedWrap = document.getElementById("deleteKeyConfirmTypedWrap");
+  const envHint = document.getElementById("deleteKeyEnvHint");
   const btnSubmit = document.getElementById("btnSubmitDeleteKey");
+
+  const activeEnv = (state.lastStatus?.env || "LOCAL").toUpperCase();
+  const requiresTypedConfirm = activeEnv === "PROD" || activeEnv === "UAT";
 
   if (targetBadge) targetBadge.textContent = keyName;
   if (inputConfirm) inputConfirm.value = "";
-  if (btnSubmit) btnSubmit.disabled = true;
+  if (typedWrap) typedWrap.style.display = requiresTypedConfirm ? "" : "none";
+  if (envHint) {
+    if (requiresTypedConfirm) {
+      envHint.style.display = "none";
+    } else {
+      envHint.style.display = "block";
+      envHint.innerHTML = `Environment: <strong>${escapeHtml(activeEnv)}</strong> — fast 1-click unlink enabled (typed confirmation is enforced on UAT/PROD).`;
+    }
+  }
+  if (btnSubmit) btnSubmit.disabled = requiresTypedConfirm;
   if (modal) modal.classList.add("active");
-  if (inputConfirm) inputConfirm.focus();
+  if (requiresTypedConfirm && inputConfirm) {
+    inputConfirm.focus();
+  } else if (btnSubmit) {
+    btnSubmit.focus();
+  }
 
   if (inputConfirm) {
     inputConfirm.oninput = () => {
+      if (!requiresTypedConfirm) {
+        if (btnSubmit) btnSubmit.disabled = false;
+        return;
+      }
       const val = inputConfirm.value.trim().toUpperCase();
       if (btnSubmit) {
         btnSubmit.disabled = (val !== "CONFIRM" && inputConfirm.value.trim() !== keyName);

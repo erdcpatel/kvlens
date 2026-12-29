@@ -466,6 +466,57 @@ class PublishResponse(BaseModel):
     receivers: int = Field(default=0, description="Number of clients that received the message")
 
 
+class KeyHashFieldItem(BaseModel):
+    field: str = Field(..., min_length=1)
+    value: str = Field(default="")
+
+
+class KeyZSetMemberItem(BaseModel):
+    member: str = Field(..., min_length=1)
+    score: float = Field(default=0.0)
+
+
+class CreateKeyRequest(BaseModel):
+    key: str = Field(..., min_length=1, description="Redis key name")
+    type: str = Field(default="string", description="string, hash, list, set, or zset")
+    value: Optional[str] = Field(default=None, description="String value (for type=string)")
+    fields: Optional[List[KeyHashFieldItem]] = Field(default=None, description="Hash fields (for type=hash)")
+    items: Optional[List[str]] = Field(default=None, description="List/Set items (for type=list|set)")
+    members: Optional[List[KeyZSetMemberItem]] = Field(default=None, description="Sorted set members (for type=zset)")
+    ttl: int = Field(default=-1, description="TTL in seconds (-1 for no expiration)")
+    overwrite: bool = Field(default=False, description="Allow overwriting an existing key")
+
+
+class CreateKeyResponse(BaseModel):
+    success: bool
+    key: str
+    type: str
+    ttl: int
+
+
+class BatchTTLRequest(BaseModel):
+    keys: List[str] = Field(..., min_length=1, max_length=500, description="List of exact key names")
+    seconds: int = Field(..., description="TTL in seconds (-1 to persist, >=1 to expire)")
+
+
+class BatchTTLResponse(BaseModel):
+    success: bool
+    updated: int
+    failed: int
+    seconds: int
+
+
+class BatchUnlinkRequest(BaseModel):
+    keys: List[str] = Field(..., min_length=1, max_length=500, description="List of exact key names to unlink")
+    confirmed_env: Optional[str] = Field(default=None, description="Required to be 'PROD' on PROD connections")
+
+
+class BatchUnlinkResponse(BaseModel):
+    success: bool
+    unlinked_count: int
+    requested_count: int
+
+
 
 
 

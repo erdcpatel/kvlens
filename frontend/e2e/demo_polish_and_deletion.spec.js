@@ -131,9 +131,12 @@ while True:
     const confirmModal = page.locator('#deleteKeyConfirmModal');
     await expect(confirmModal).toHaveClass(/active/);
     const inputConfirm = page.locator('#inputConfirmDelete');
-    await inputConfirm.fill('CONFIRM');
+    if (await inputConfirm.isVisible()) {
+      await inputConfirm.fill('CONFIRM');
+    }
 
     const btnSubmit = page.locator('#btnSubmitDeleteKey');
+    await expect(btnSubmit).toBeEnabled();
     await btnSubmit.click();
 
     // Drawer should be closed

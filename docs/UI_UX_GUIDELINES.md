@@ -251,42 +251,22 @@ When Read-Only mode is active (globally via `APP_READONLY=true` or per-connectio
 
 1. **Strict Prohibition of Native Browser Popups**:
    - **NEVER** use `window.alert()`, `window.confirm()`, or `window.prompt()`. They freeze the browser event loop, break in iframe/headless environments, look disconnected from the glassmorphic dark theme, and degrade UX.
-2. **Toast System (`frontend/src/modules/toast.js`)**:
-   - Use `showToast(message, type, durationMs)`:
-     - `success` (green): Successful copies, connection activations, exports.
-     - `error` (red): Failed network requests, command errors, copy failures.
-     - `warning` (amber): Rate limiting, read-only warnings, large dataset safety gates.
-     - `info` (blue): General background task updates.
-   - Toasts render in `#appToastContainer` (`.toast-container`) with backdrop blur, smooth slide-in/slide-out animations, and auto-dismiss after 2500ms (pauses on hover).
-3. **Promise-Based Dialog System (`frontend/src/modules/dialog.js`)**:
-   - **`showConfirmDialog({ title, message, confirmText, cancelText, danger })`**:
-     - Returns `Promise<boolean>` for destructive action confirmations (e.g., reset slowlog, disconnect client, delete connection, delete hash field).
-     - Glassmorphic modal with backdrop blur, customizable buttons, keyboard navigation (`Enter` confirms, `Escape` cancels), and safety auto-focus.
-   - **`showPromptDialog({ title, message, defaultValue, placeholder, inputType, confirmText, cancelText })`**:
-     - Returns `Promise<string | null>` for user text/number input (e.g., key TTL update).
-     - Auto-focuses and pre-selects existing values with full keyboard submission support.
-   - **`showAddHashFieldDialog(keyName)`**:
-     - Returns `Promise<{ field: string, value: string } | null>` for structured key field entry without browser dialogs.
-4. **In-Place Copy Feedback (`triggerButtonFeedback`)**:
-   - All copy buttons (Key name, String value, JSON, Stream ID/JSON, BigKey, Slowlog command) must immediately switch in-place to `<svg> Check` + `Copied!` (or `Key Copied!`) for 1500ms.
-5. **Resilient `copyToClipboard()`**:
-   - Always call `copyToClipboard(text)` from `toast.js`. It utilizes modern `navigator.clipboard.writeText` when available in secure contexts and automatically falls back to hidden `document.execCommand('copy')` on unprivileged HTTP dev domains or automated test runners.
+2. **Toast System (`sonner`)**:
+   - Use `toast.success` / `toast.error` / `toast.warning` / `toast.info` from `sonner` (styled via `frontend/src/components/ui/sonner.tsx`).
+3. **Dialog System (`shadcn/ui` Radix)**:
+   - Use `<AlertDialog />` for destructive action confirmations (e.g., reset slowlog, disconnect client, delete connection, delete hash field, delete key).
+   - Use `<Dialog />` for structured inputs (e.g., connection form, bulk delete, export keys).
+4. **In-Place Copy Feedback (`<CopyButton />`)**:
+   - All copy buttons use `frontend/src/components/shared/CopyButton.tsx`, switching in-place to a check icon for 1500ms with resilient clipboard fallback for unprivileged HTTP dev environments.
 
 ---
 
 ## 7. Large Keyspace Performance (100K to 1M Keys)
 
-1. **Virtual Windowing (`renderKeysFlatTable`)**:
-   - When displayed rows exceed 100, the table automatically activates virtual windowing.
-   - Only ~60 visible rows are mounted in `#keysTableViewport` at any given time based on scroll offset.
-   - Dynamic top and bottom spacers maintain precise scrollbar proportions based on `VIRTUAL_ROW_HEIGHT = 44px`.
-2. **Event Delegation**:
-   - Never register individual click listeners in loops across thousands of rows.
-   - Use a single delegated click listener on `#gridViewerContainer` matching `.key-row` or action buttons.
-3. **Lazy Tree View**:
-   - Virtual Folder Tree nodes only generate DOM children when the folder is expanded (`isExpanded`). Collapsed hierarchies consume near-zero DOM elements.
-4. **Lightweight Action SVGs**:
-   - Avoid calling heavy `setupIcons()` Lucide scans during scroll frames. Action icons rendered in virtual rows use lightweight inline SVGs.
+1. **Virtual Windowing (`@tanstack/react-virtual`)**:
+   - `KeysTable.tsx` (`44px` rows) and `KeysTree.tsx` (`36px` rows) render only the visible viewport window plus overscan.
+2. **Lazy Tree View**:
+   - Virtual Folder Tree nodes only flatten/render children when expanded, capping at 200 visible children per folder with incremental pagination.
 
 ---
 

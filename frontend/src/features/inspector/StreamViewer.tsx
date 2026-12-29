@@ -78,7 +78,7 @@ export function StreamViewer({ value }: StreamViewerProps) {
                     key={field}
                     className="grid grid-cols-12 items-start gap-2 rounded bg-background/60 px-2 py-1"
                   >
-                    <span className="col-span-4 truncate font-mono font-medium text-purple-300">
+                    <span className="col-span-4 truncate font-mono font-medium text-purple-700 dark:text-purple-300">
                       {field}
                     </span>
                     <span className="col-span-8 break-all font-mono text-foreground">{val}</span>

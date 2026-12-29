@@ -91,15 +91,15 @@ Redis is single-threaded. Blocking commands degrade cluster throughput and trigg
    - All REST calls go through `frontend/src/lib/api-client.ts` (auto-injecting `X-Connection-ID`, attaching `AbortController`, and dropping stale cross-cluster responses via `dropIfStale: true`).
    - Connection teardown (aborting all in-flight fetches + closing registered Pub/Sub WebSockets) is centralized in `frontend/src/lib/connection-lifecycle.ts`.
    - Backend API types are generated from FastAPI OpenAPI via `cd frontend && npm run gen:api` into `frontend/src/lib/api-types.ts`; WebSocket frames are typed in `frontend/src/lib/ws-types.ts`.
-2. **Workspace Tabs, Slide-Over Drawers & Modals**:
+2. **Workspace Tabs, Split-Pane Inspector & Modals**:
    - Heavy workspaces are code-split via `React.lazy` + `Suspense` inside `AppShell.tsx` and use scrollable root containers (`h-full overflow-y-auto`).
-   - Key inspection uses a right **Slide-Over Sheet** (`KeyInspectorSheet.tsx`, `z-index: 1050`), leaving the keys table visible.
+   - On the **Keys** tab, key inspection renders as a docked right **Master-Detail Split Pane** (`KeyInspectorPanel mode="docked"` in `KeysWorkspace.tsx`, `w-[46%] min-w-[360px] max-w-[640px]`, zero backdrop) with `↑`/`↓` keyboard navigation and `Escape` close. On diagnostic tabs, `KeyInspectorSheet.tsx` renders as a right **Slide-Over Sheet** (`z-index: 1050`).
    - Confirmation and action dialogs (`Dialog`, `AlertDialog`) use `z-index: 1100` (overlay) / `1110` (content) so they layer reliably above the Slide-Over Sheet.
    - All non-blocking notifications use `sonner` (`toast.success` / `toast.error` / `toast.warning` / `toast.info`). Native `window.alert()`, `window.confirm()`, and `window.prompt()` are strictly forbidden.
 3. **Global Context Single Source of Truth & Zero Redundancy**:
-   - Active cluster metadata (cluster name, host:port, DB, environment badge, topology status) is retained **solely in the Global Top Header Bar** (`#topConnContainer`) and Left Sidebar.
+   - Active cluster telemetry (connection status dot, name, env badge, read-only lock, node count, DB size, memory, latency, loaded count) lives **solely in the `28px` Bottom Status Bar** (`StatusBar.tsx`) and Left Sidebar (`224px`).
+   - `TopNavbar.tsx` (`44px`) stays minimal: sidebar toggle + workspace tabs + `⌘K` command palette + theme toggle.
    - Sub-headers, subtitle badge clusters, and inner target capsules are stripped from workspace tab panes to reclaim vertical screen space and prevent state drift.
-   - Global vitals capsule in the top-right navbar serves as the single authoritative source for telemetry; navigation tabs and section H1 headers do not duplicate count badges.
 4. **Multi-Delimiter Tree Invariants**:
    - The Virtual Folder Tree supports multiple simultaneous delimiters with custom delimiter chips.
    - Always sort delimiters in **descending length order** before tokenizing keys (e.g. `::` must match before `:`).
@@ -112,16 +112,14 @@ Redis is single-threaded. Blocking commands degrade cluster throughput and trigg
 6. **Number & Metric Formatting**:
    - Always format large numbers with `.toLocaleString()` (e.g., `1,000`, `25,400`).
    - Format byte memory with standard units (`B`, `KB`, `MB`, `GB`) to 2 decimal places.
-7. **Zero Native Browser Popups, Glassmorphic Toast & Dialog System**:
+7. **Zero Native Browser Popups, Toast & Dialog System**:
    - **NEVER** use native blocking browser dialogs (`window.alert()`, `window.confirm()`, `window.prompt()`).
-   - Use `showToast(message, type, durationMs)` from `frontend/src/modules/toast.js` (`toast-success`, `toast-error`, `toast-warning`, `toast-info`).
-   - Use promise-based dialogs from `frontend/src/modules/dialog.js` (`showConfirmDialog`, `showPromptDialog`, `showAddHashFieldDialog`) for user confirmations and inputs.
-   - Copy buttons must use `triggerButtonFeedback(btn, "Copied!")` for in-place checkmark feedback and call `copyToClipboard(text)`, which includes a seamless fallback (`document.execCommand('copy')`) for unprivileged HTTP environments.
+   - Use `sonner` (`toast.success`, `toast.error`, `toast.warning`, `toast.info`) for non-blocking notifications.
+   - Use shadcn/ui Radix `<AlertDialog />` and `<Dialog />` for user confirmations and inputs.
+   - Copy buttons use `<CopyButton />` (`frontend/src/components/shared/CopyButton.tsx`) for in-place checkmark feedback with resilient clipboard fallback.
 8. **Large Keyspace Performance (100K - 1M Keys)**:
-   - Tables with >100 keys must use **virtual windowing** (`renderKeysFlatTable()`), rendering only ~60 visible rows with dynamic top/bottom spacers calculated at a fixed `44px` row height.
-   - Use event delegation on container elements (`#gridViewerContainer`) instead of attaching per-row click handlers.
-   - In Virtual Folder Tree View, lazily render sub-hierarchies only upon expansion (`isExpanded`), keeping collapsed DOM footprint minimal.
-   - Avoid calling heavy icon scan loops (`setupIcons()`) inside rapid virtual scroll rendering frames; inline lightweight SVGs for action buttons.
+   - Tables and trees use **virtual windowing** via `@tanstack/react-virtual` (`KeysTable.tsx` at `44px` row height, `KeysTree.tsx` at `36px` row height).
+   - In Virtual Folder Tree View, lazily render sub-hierarchies only upon expansion, capping rendered children at 200 per folder.
 9. **Visual Loading Indicators & Progress Shimmer**:
    - Long-running scans must activate the animated glassmorphic shimmer bar (`#keysLoadingShimmer` / `.scan-progress-shimmer`) directly above the table.
    - `#scanStatusText` must display an active spinning badge with live cursor progress (`Scanning cursor: <cursor>`).
@@ -137,8 +135,8 @@ Redis is single-threaded. Blocking commands degrade cluster throughput and trigg
 12. **FastAPI Gzip Compression & Payload Optimization**:
     - Automatic HTTP compression (`GZipMiddleware`, `minimum_size=1000`) compresses all API payloads >= 1KB (including key scans with repeated prefixes), achieving 85–90% bandwidth reduction.
 13. **Web Worker Keyspace Indexing & Namespace / Hygiene Studio**:
-    - Intensive regex matching, prefix tokenization, and key hygiene analysis are offloaded to a dedicated Web Worker (`keys-worker.js`), keeping the UI at a locked 60fps.
-    - **Keyspace Namespace & Hygiene Studio** (`#namespaceModal`) provides instant prefix share breakdown (with 1-click filtering) and key hygiene linting (whitespace, double/trailing delimiters, long keys > 128 chars) with **zero Redis cluster queries**.
+    - Intensive regex matching, prefix tokenization, and key hygiene analysis are offloaded to a dedicated Web Worker (`frontend/src/features/keys/keys-worker.ts`), keeping the UI at a locked 60fps.
+    - **Keyspace Namespace & Hygiene Studio** (`NamespaceHygieneDialog.tsx`) provides instant prefix share breakdown (with 1-click filtering) and key hygiene linting (whitespace, double/trailing delimiters, long keys > 128 chars) with **zero Redis cluster queries**.
 14. **Responsive Keys Actions Bar & Zero Horizontal Clipping**:
     - `.keys-actions-bar` uses compact gaps (`0.35rem`) and padding (`0.3rem 0.5rem`) so all controls (`View Mode`, `Auto Refresh`, `Refresh`, `Batch`, `Load More`, `Namespaces`, `Export`, `Bulk Delete`) fit comfortably on desktop without orphan button line wrapping.
     - Status telemetry is formatted compactly (`Loaded X / Y keys`) to preserve screen real estate.
@@ -146,8 +144,8 @@ Redis is single-threaded. Blocking commands degrade cluster throughput and trigg
 15. **Slowlog Time Horizon Profiling, Export & Command Zoom Inspector**:
     - The Slowlog Profiler provides an interactive Time Window selector (`All`, `5m`, `15m`, `1h`, `24h`) with cyan active indicators, enabling operators to inspect slow commands executed within the last $X$ minutes.
     - Renders relative time tags (`15s ago`, `2m ago`, `1h ago`) directly below the ISO timestamp for instant cognitive orientation without extra Redis round-trips.
-    - **Export Slowlog (JSON & CSV)**: Export modal (`#exportSlowlogModal`) supporting structured JSON and spreadsheet-compatible CSV across filtered or all loaded buffer entries.
-    - **Command Zoom & Detailed Inspector (`#slowlogDetailModal`)**: 1-click command inspection displaying vitals, full raw command, arguments breakdown table, dedicated Lua script zoom box with KEYS/ARGV extraction, and Redis server-side truncation notice (explaining the `SLOWLOG_ENTRY_MAX_STRING = 128` C engine limit).
+    - **Export Slowlog (JSON & CSV)**: Export modal inside `SlowlogWorkspace.tsx` supporting structured JSON and spreadsheet-compatible CSV across filtered or all loaded buffer entries.
+    - **Command Zoom & Detailed Inspector**: 1-click command inspection dialog displaying vitals, full raw command, arguments breakdown table, dedicated Lua script zoom box with KEYS/ARGV extraction, and Redis server-side truncation notice (explaining the `SLOWLOG_ENTRY_MAX_STRING = 128` C engine limit).
 16. **Surgical Single-Key Deletion & Ghost-Row Elimination**:
     - Single-key deletions from both the keys table and the Slide-Over inspector drawer execute surgical deletions (`removeKeySurgically(keyName)`), directly splicing the deleted key from `state.keysTableRows` and `state.loadedKeysSet`, decrementing counters, and re-rendering without triggering a blocking `resetAndScan()`.
     - Centered confirmation dialogs use `z-index: 1100` to layer reliably above the Slide-Over inspector drawer (`z-index: 1050`).

@@ -197,15 +197,10 @@ Expected: 27+ tests pass (1 skipped for macOS AirPlay port 7000).
 ## 7. Adding New Analytical Workspace Tabs
 
 To add a new analytical diagnostic surface:
-1. In `frontend/src/main.js`, add a tab navigation button in `#workspaceTabsBar` with class `.ws-tab-btn` and `data-tab="<tabName>"`.
-2. Add a corresponding tab pane element with class `.ws-tab-pane ws-dashboard-pane modal-backdrop` and ID `#<feature>Modal` inside `.workspace-container`.
-3. In `frontend/src/modules/<feature>.js`, export:
-   - `open<Feature>Modal()`: activates the tab and checks if data needs to be loaded.
-   - `reset<Feature>State(conn)`: resets state on cluster switch and displays prompt card.
-   - `render<Feature>ClusterPrompt(conn)`: displays zero-fetch prompt card with target cluster name, host:port, and explicit query button.
-4. Wire `reset<Feature>State` into `registerClusterSwitchedCallback` in `main.js`.
-5. Ensure `updateAllPaneClusterContexts` sets `#<feature>TargetSubtitle` with active cluster badges.
-6. In `frontend/e2e/`, add Playwright E2E assertions for tab switching, prompt display, and explicit query execution.
+1. Add the tab ID to `WorkspaceTab` in `frontend/src/stores/ui-store.ts` and register it in `TopNavbar.tsx` and `AppShell.tsx` via `React.lazy`.
+2. Create `frontend/src/features/<feature>/<Feature>Workspace.tsx` with a zero-fetch `<ClusterPromptCard />` shown whenever switching connections (Rule 6).
+3. Wire connection-change reset logic via `useConnectionStore.subscribe(...)` (discarding stale cross-cluster responses via `dropIfStale: true`).
+4. In `frontend/e2e/`, add Playwright E2E assertions for tab switching, prompt display, and explicit query execution.
 
 ---
 
@@ -223,12 +218,11 @@ Redis Pub/Sub Studio provides real-time event streaming and message inspection:
 
 ## 9. UI/UX, Performance & Toast Standards
 
-1. **Zero Native Alerts & Dialog System**: Never use `window.alert()`, `window.confirm()`, or `window.prompt()`. Always use `showToast(msg, type)` from `frontend/src/modules/toast.js` and promise-based dialogs (`showConfirmDialog`, `showPromptDialog`, `showAddHashFieldDialog`) from `frontend/src/modules/dialog.js`.
-2. **In-Place Copy Feedback**: Use `triggerButtonFeedback(btn, "Copied!")` and `copyToClipboard(text)` which provides automatic fallback (`document.execCommand('copy')`) for unprivileged/HTTP environments.
+1. **Zero Native Alerts & Dialog System**: Never use `window.alert()`, `window.confirm()`, or `window.prompt()`. Always use `sonner` toasts (`toast.success`/`error`/`warning`/`info`) and shadcn/ui `<AlertDialog />` / `<Dialog />`.
+2. **In-Place Copy Feedback**: Use `<CopyButton />` (`frontend/src/components/shared/CopyButton.tsx`), which includes clipboard fallback for unprivileged/HTTP environments.
 3. **Large Keyspace Performance (100K - 1M Keys)**:
-   - Tables with >100 keys use virtual windowing (`renderKeysFlatTable()`), rendering only ~60 visible rows with dynamic top/bottom spacers calculated at a fixed `44px` row height.
-   - Use event delegation on container elements (`#gridViewerContainer`) instead of attaching per-row click handlers.
-   - In Virtual Folder Tree View, lazily render sub-hierarchies only upon expansion (`isExpanded`), keeping collapsed DOM footprint minimal.
+   - Tables and trees use virtual windowing via `@tanstack/react-virtual` (`KeysTable.tsx` at `44px`, `KeysTree.tsx` at `36px`).
+   - In Virtual Folder Tree View, lazily render sub-hierarchies only upon expansion, capping rendered children at 200 per folder.
 4. **Dual-Mode Keyspace Search & In-Memory Instant Filter**:
    - `searchScope: "local"` executes regex/glob/substring filtering against in-memory key rows in `< 1ms` (~0.2ms) without making network calls to Redis.
    - Matcher supports Regex literals (`/pattern/flags`), Glob patterns (`*`, `?`), and case-insensitive substrings.
@@ -239,7 +233,7 @@ Redis Pub/Sub Studio provides real-time event streaming and message inspection:
 7. **FastAPI Response Gzip Compression**:
    - `GZipMiddleware(minimum_size=1000)` automatically compresses all API payloads >= 1KB, providing 85–90% network transfer reduction for keyspace queries.
 8. **Web Worker Keyspace Indexing & Namespace Studio**:
-   - Multi-threaded Web Worker (`keys-worker.js`) performs background regex evaluation, prefix tokenization, and key hygiene analysis without freezing the browser's UI thread.
+   - Multi-threaded Web Worker (`frontend/src/features/keys/keys-worker.ts`) performs background regex evaluation, prefix tokenization, and key hygiene analysis without freezing the browser's UI thread.
 9. **Responsive Keys Actions Bar & Zero Horizontal Clipping**:
    - `.keys-actions-bar` uses `flex-wrap: wrap; gap: 0.45rem;` to ensure buttons (`Batch`, `Load More`, `Namespaces`, `Export`, `Bulk Delete`) never clip or require horizontal scrolling.
    - Status telemetry is formatted compactly (`Loaded X / Y keys`) to preserve screen real estate.

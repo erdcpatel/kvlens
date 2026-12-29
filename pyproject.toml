@@ -56,6 +56,9 @@ Issues = "https://github.com/erdcpatel/kvlens/issues"
 [tool.hatch.version]
 path = "backend/app/__init__.py"
 
+[tool.hatch.build]
+artifacts = ["/frontend/dist"]
+
 [tool.hatch.build.targets.wheel]
 sources = ["backend"]
 packages = ["backend/app"]
@@ -70,3 +73,8 @@ include = [
     "/README.md",
     "/pyproject.toml",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["backend"]
+testpaths = ["backend/tests"]
+asyncio_default_fixture_loop_scope = "function"

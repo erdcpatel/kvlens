@@ -1,13 +1,15 @@
 # KVLens
 
-Lightweight, non-blocking web workbench for **Redis®** and **Redis Cluster**, built with **Python 3 / FastAPI**, **AsyncIO**, and a responsive glassmorphic UI.
+Lightweight, non-blocking web workbench for **Redis®** and **Redis Cluster**, built with **Python 3 / FastAPI**, **AsyncIO**, and a modern **React 19 + TypeScript + Tailwind CSS v4 + shadcn/ui** interface with **Obsidian Craft (dark)** and **Daylight Paper (light)** WCAG AA/AAA themes.
 
 Supporting Standalone instances, Sentinel high-availability setups, and multi-node Redis Clusters with live topology discovery, real-time key inspection, key creation & cloning, multi-select bulk actions, memory/TTL diagnostics, slowlog profiling, benchmarking, and live Pub/Sub streaming.
 
-> **Install & Run:**
+> **Install & Run (PyPI):**
 > ```bash
 > pip install kvlens
 > kvlens --port 8001
+> # Or run without a global install:
+> uvx kvlens --port 8001
 > ```
 
 > **Trademark Notice:** *Redis is a registered trademark of Redis Ltd. Any rights therein are reserved to Redis Ltd. KVLens is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Redis Ltd.*
@@ -72,17 +74,15 @@ Supporting Standalone instances, Sentinel high-availability setups, and multi-no
   - **Smart Fallback to Remote SCAN**: If a local query yields 0 matches among loaded keys, pressing `Enter` or clicking the fallback button `[🌐 Scan Redis Cluster for "..."]` automatically falls back to querying the Redis cluster.
   - **Inline Clear Button**: `[x]` clear button inside the search input quickly resets the search pattern back to `*` with zero delay.
 - **Browser Memory Safety Ceiling Guard (100,000 Keys Limit)**:
-  - Automatically pauses progressive key accumulation when loaded keys reach the safety ceiling (default `100,000`) to prevent browser tab crashes and memory leaks.
-  - Displays a glassmorphic amber banner with an explicit `Raise Ceiling (+100,000)` option for workstations with sufficient RAM.
-- **Visual Scan Progress Shimmer & Active Cursor Spinner**: Top animated shimmer progress bar (`.scan-progress-shimmer`) and dynamic spinning badge in `#scanStatusText` provide real-time cursor feedback during background SCAN sweeps.
-- **Glassmorphic Toast Notifications & In-Place Copy Feedback**: Completely eliminated native blocking `alert()` popups. Copying keys, string values, JSON structures, Stream entries, and Slowlog commands displays immediate green checkmark feedback (`Copied!`) and non-blocking auto-dismissing toast pills with resilient Clipboard API fallback.
-- **Dual-Mode Keyspace Search & Instant In-Memory Filter**: Seamlessly toggle between client-side in-memory regex/glob/substring filtering (`< 1ms`, ~0.2ms, zero Redis network calls) and remote cluster `SCAN`. Features smart fallback and keyboard shortcuts (`Enter` / `Shift+Enter`).
-- **Browser Memory Safety Ceiling Guard (100,000 Keys Limit)**: Automatically pauses key accumulation when loaded keys reach the safety ceiling to preserve 60fps rendering and prevent browser tab crashes, with an explicit `Raise Ceiling (+100,000)` option.
+  - Automatically pauses progressive key accumulation when loaded keys reach the safety ceiling (default `100,000`) to preserve 60fps rendering and prevent browser tab crashes.
+  - Displays an amber safety banner advising operators to refine their pattern or use Remote SCAN.
+- **Visual Scan Progress & Active Cursor Telemetry**: Live scan progress indicator and cursor status provide real-time feedback during background `SCAN` sweeps.
+- **Non-Blocking Toast Notifications & In-Place Copy Feedback**: Zero native browser `alert()`/`confirm()`/`prompt()` dialogs. Copying keys, string values, JSON structures, Stream entries, and Slowlog commands displays immediate green checkmark feedback (`Copied!`) and non-blocking toast notifications with Clipboard API fallback.
 - **FastAPI Gzip Compression (85–90% Transfer Reduction)**: Automatic gzip compression on all API responses >= 1KB (`GZipMiddleware`), dramatically speeding up large keyspace transfers over HTTP.
-- **Web Worker Keyspace Indexing & Zero-UI-Jank Filtering**: Background Web Worker (`keys-worker.js`) handles heavy regex evaluation, prefix tokenization, and key hygiene checks without blocking the main browser thread.
-- **Keyspace Namespace & Key Hygiene Studio**: Interactive analytical studio (`#namespaceModal`) analyzing loaded keys with zero Redis cluster calls:
-  - **Namespace Distribution**: Visualizes prefix shares with gradient progress bars and 1-click `[🔍 Filter]` actions.
-  - **Key Hygiene & Linting**: Flags naming anti-patterns (whitespace, double/trailing delimiters, keys > 128 chars) with direct inspection in the Slide-Over drawer.
+- **Web Worker Keyspace Indexing & Zero-UI-Jank Filtering**: Background Web Worker handles heavy regex evaluation, prefix tokenization, and key hygiene checks without blocking the main browser thread.
+- **Keyspace Namespace & Key Hygiene Studio**: Interactive analytical dialog analyzing loaded keys with zero Redis cluster calls:
+  - **Namespace Distribution**: Visualizes prefix shares with progress bars and 1-click `[Filter]` actions.
+  - **Key Hygiene & Linting**: Flags naming anti-patterns (whitespace, double/trailing delimiters, keys > 128 chars) with direct inspection in the Key Inspector.
 
 - **Real-Time Auto-Refresh Pattern Watcher**:
   - Watch for keys matching your active pattern (e.g., `orders:*`) and data type filter automatically.
@@ -114,8 +114,8 @@ Supporting Standalone instances, Sentinel high-availability setups, and multi-no
   - Type-aware viewers for `string`, `hash`, `list`, `set`, `zset`, and `stream`.
   - **Enhanced Redis Stream Inspector**:
     - **Timestamp Parsing & Relative Duration**: Automatically extracts Unix millisecond timestamps from Stream IDs (`<timestamp_ms>-<seq>`), rendering formatted local ISO timestamps and high-contrast relative duration badges (e.g., `1S AGO`, `5M AGO`, `2D AGO`).
-    - **Interactive Live Search Filter**: Real-time client-side filter (`#streamFilterInput`) matching Stream IDs, field keys, and field values with instant count feedback (`Showing X of Y entries`).
-    - **High-Contrast Field Chips**: Fields and values are formatted into clean pill chips (`.stream-entry-pill`) for high density and readability.
+    - **Interactive Live Search Filter**: Real-time client-side filter matching Stream IDs, field keys, and field values with instant count feedback (`Showing X of Y entries`).
+    - **High-Contrast Field Chips**: Fields and values are formatted into high-contrast structured rows/chips readable in both dark and light themes.
     - **1-Click Copy Controls**: Copy individual Entry IDs or full Entry JSON objects with animated checkmark confirmation (`Copied!`).
   - **Large Hash Pagination**: Hashes with thousands or millions of fields paginate smoothly (200 fields/page) with server-side field-level search.
   - **Raw Value Download**: Download key values directly as raw JSON/files with 1 click.
@@ -281,10 +281,8 @@ Supporting Standalone instances, Sentinel high-availability setups, and multi-no
 - **In-Flight Cancellation via `AbortController`**:
   - Any long-running keyspace or memory scan is tied to an `AbortController`.
   - Switching clusters or exiting tabs instantly aborts the in-flight network request, eliminating race conditions or stale data overwriting the new cluster's view.
-- **In-Pane Context Identification Bars**:
-  - Every workspace view displays the active target cluster context (name, endpoint, environment badge, topology badge):
-    - **Keys Action Bar**: Displays `#keysTargetCapsule` right alongside View Mode and Safe SCAN controls.
-    - **Diagnostic Modals**: Display `.modal-subtitle` (e.g. `#memoryTargetSubtitle`, `#slowlogTargetSubtitle`, `#topologyTargetSubtitle`, `#clientsTargetSubtitle`) directly beneath the modal title.
+- **Single Source of Truth Telemetry (`StatusBar`)**:
+  - Active connection name, environment badge, read-only lock, node count (clickable to Cluster Topology), key count, memory, and ping latency are surfaced cleanly in the bottom `StatusBar` without cluttering individual workspace headers.
 
 ---
 
@@ -307,17 +305,60 @@ Supporting Standalone instances, Sentinel high-availability setups, and multi-no
 
 ---
 
-### 16. Configuration Flags & Environment Variables
+### 16. CLI Flags, External Config & Environment Variables
 
-| Variable / Flag | Default | Scope | Description |
+#### `kvlens` CLI Flags
+| Flag | Default / Env Fallback | Description |
+| :--- | :--- | :--- |
+| `--version` | — | Print `kvlens <version>` and exit. |
+| `--host` | `HOST` / `APP_HOST` / `127.0.0.1` | Bind host (`0.0.0.0` for containers/LAN access). |
+| `--port` | `PORT` / `APP_PORT` / `8001` | HTTP server listening port. |
+| `--readonly` | `false` (`APP_READONLY=true`) | Enforce global read-only mode across all connections. |
+| `--connections-file` | `None` (`REDIS_CONNECTIONS_FILE`) | Explicit path to external YAML or JSON connections file. |
+| `--reload` | `false` | Enable auto-reload (development only). |
+
+#### External Configuration Search Order
+When `--connections-file` / `REDIS_CONNECTIONS_FILE` is not set, KVLens searches in order from your **current working directory** (PyPI install) or **repo root** (local dev):
+1. `config/connections.yaml`
+2. `config/connections.yml`
+3. `connections.yaml`
+4. `connections.yml`
+5. `config/connections.json`
+6. `connections.json`
+
+A `.env` file in the same root directory is auto-loaded and supports `${VAR}` and `${VAR:-default}` interpolation inside YAML/JSON connection definitions.
+
+#### Environment Variables
+| Variable | Default | Scope | Description |
 | :--- | :--- | :--- | :--- |
-| `APP_READONLY` | `false` | Global | Enforces strict read-only mode across all connections. Disables bulk delete, key deletions, and TTL edits. |
-| `REDIS_ENCRYPTION_KEY` | *(Auto-generated)* | Backend | Fernet AES-128 encryption key for SQLite password storage. Stored locally in `.secret.key`. |
-| `REDIS_CONNECTIONS_FILE` | `config/connections.yaml` | Backend | Declarative YAML file defining connection endpoints, environments, and seed nodes. Synced on startup. |
-| `REDIS_MAX_CONNECTIONS` | `10` | Pool | Maximum concurrent active Redis client pools cached in multi-user container environments. |
-| `PORT` / `APP_PORT` / `UVICORN_PORT` | `8001` | Server | HTTP server listening port. |
-| `HOST` / `APP_HOST` / `UVICORN_HOST` | `0.0.0.0` | Server | HTTP server bind address. |
-| `environment: "PROD"` | — | Connection | Connections marked with `PROD` automatically default to `read_only: true` unless explicitly overridden. |
+| `APP_READONLY` | `false` | Global | Set to `1`, `true`, or `yes` to enforce strict read-only mode across all connections. |
+| `REDIS_CONNECTIONS_FILE` | *(auto-discovered)* | Config | Explicit path to declarative YAML/JSON connections file synced on startup. |
+| `REDIS_DB_PATH` | `connections.db` | Storage | Override SQLite database path (ideal for Docker volumes / CI). |
+| `REDIS_SECRET_KEY_FILE` | `.secret.key` | Security | Override Fernet key file path used to encrypt stored connection passwords. |
+| `REDIS_INSIGHT_SECRET_KEY` | *(auto-generated)* | Security | Provide a Fernet AES-128 key directly via environment variable (bypasses key file). |
+| `REDIS_MAX_CONNECTIONS` | `10` | Pool | Maximum concurrent active Redis client pools cached in multi-user containers. |
+| `HOST` / `APP_HOST` | `127.0.0.1` | Server | HTTP server bind address (fallback for `--host`). |
+| `PORT` / `APP_PORT` | `8001` | Server | HTTP server listening port (fallback for `--port`). |
+| `LOG_LEVEL` | `INFO` | Logging | Python logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
+| `LOG_FILE` | *(stdout)* | Logging | Optional file path for structured server logs. |
+| `environment: "PROD"` | — | Connection | Connections marked `PROD` automatically default to `read_only: true` unless overridden. |
+
+#### PyPI & Container Usage Examples
+```bash
+# Quick local launch
+pip install kvlens
+kvlens
+
+# External config + read-only + custom port
+kvlens --host 0.0.0.0 --port 8080 --readonly --connections-file /etc/kvlens/connections.yaml
+
+# Externalized state paths (Docker / Kubernetes / CI)
+REDIS_DB_PATH=/data/connections.db \
+REDIS_SECRET_KEY_FILE=/data/.secret.key \
+REDIS_CONNECTIONS_FILE=/etc/kvlens/connections.yaml \
+LOG_LEVEL=INFO \
+kvlens --host 0.0.0.0 --port 8001
+```
 
 ---
 
@@ -357,17 +398,23 @@ Supporting Standalone instances, Sentinel high-availability setups, and multi-no
 
 ### 1. Installation
 
-Clone this repository and create a virtual environment:
+**From PyPI (recommended):**
 ```bash
-git clone https://github.com/erdcpatel/redis-insight-py.git
-cd redis-insight-py
+pip install kvlens
+kvlens --port 8001
+```
+
+**From source (development):**
+```bash
+git clone https://github.com/erdcpatel/kvlens.git
+cd kvlens
 
 # Create and activate virtual environment
 python3 -m venv .venv
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 
 # Install Python dependencies
-pip install -r requirements.txt
+pip install -r backend/requirements.txt
 ```
 
 ### 2. Configuration (Optional)
@@ -449,7 +496,7 @@ npm install
 npm run build
 ```
 
-This compiles the assets directly into `dist/` (~115 KB total bundle size).
+This compiles the React 19 + TypeScript + Tailwind CSS v4 bundle into `frontend/dist/` with code-split lazy workspace chunks (packaged as `app/dist/` inside the Python wheel).
 
 To run the Vite dev server with hot reloading:
 ```bash
@@ -461,7 +508,7 @@ npm run dev
 
 ## Local Testing & Verification
 
-A comprehensive testing suite is provided to validate backend APIs, live cluster connections, and browser UI/UX before pushing changes:
+A comprehensive testing suite is provided to validate backend APIs, React unit tests, live Redis browser E2E flows, and wheel packaging before pushing changes:
 
 ```bash
 # 1. Manage local Redis standalone (port 6379) and 6-node cluster (ports 7000-7005)
@@ -469,14 +516,17 @@ A comprehensive testing suite is provided to validate backend APIs, live cluster
 ./scripts/manage_local_redis.sh start-all
 ./scripts/manage_local_redis.sh seed
 
-# 2. Run all unit and live integration tests (105+ tests)
-PYTHONPATH=. pytest tests/
+# 2. Run all backend unit and integration tests (135+ tests)
+pytest -q
 
-# 3. Run Playwright End-to-End Browser UI tests (13+ tests)
-cd frontend && npx playwright test
+# 3. Run frontend typecheck, Biome lint, Vitest unit tests & production build
+cd frontend && npm run typecheck && npm run lint && npm test && npm run build
+
+# 4. Run Playwright End-to-End Browser UI tests against live Redis
+cd frontend && npm run test:e2e
 ```
 
-For complete instructions, pre-push verification checklists, and design rules, see [docs/LOCAL_TESTING.md](docs/LOCAL_TESTING.md) and [docs/UI_UX_GUIDELINES.md](docs/UI_UX_GUIDELINES.md).
+For complete instructions, architecture records, and design rules, see [docs/ARCHITECTURE_RECORDS.md](docs/ARCHITECTURE_RECORDS.md), [docs/LOCAL_TESTING.md](docs/LOCAL_TESTING.md), and [docs/UI_UX_GUIDELINES.md](docs/UI_UX_GUIDELINES.md).
 
 ---
 
@@ -484,32 +534,41 @@ For complete instructions, pre-push verification checklists, and design rules, s
 
 ```
 .
-├── .gitignore               # Ignored secrets, db, node_modules, and cache files
-├── README.md                # Comprehensive documentation
-├── requirements.txt         # Python dependencies
-├── run.py                   # Application entrypoint
-├── app/
-│   ├── main.py              # FastAPI app & static files routing
-│   ├── redis_manager.py     # Async Redis & Cluster connection pool manager
-│   ├── db.py                # SQLite repository with Fernet encryption
-│   ├── config_loader.py     # connections.yaml parser and syncer
-│   ├── models.py            # Pydantic schemas
-│   └── routers/
-│       ├── connections.py   # Connection endpoints & limits
-│       ├── keys.py          # Key browsing, inspection, and deletion
-│       ├── benchmark.py     # Latency probe, core synthetic suite, Lua profiler
-│       └── pubsub.py        # Live Pub/Sub WebSocket streaming & message publishing
+├── .gitignore                   # Ignored secrets, db, node_modules, and build outputs
+├── pyproject.toml               # Hatchling wheel/sdist config & pytest settings
+├── README.md                    # Comprehensive documentation
+├── AGENTS.md                    # AI-agent & engineering safety invariants
+├── backend/
+│   ├── requirements.txt         # Python dependencies
+│   ├── run.py                   # Local Uvicorn dev entrypoint
+│   ├── app/
+│   │   ├── main.py              # FastAPI app, GZip, static mount (frontend/dist or app/dist)
+│   │   ├── redis_manager.py     # Async Redis & Cluster connection pool manager
+│   │   ├── db.py                # SQLite repository with Fernet encryption
+│   │   ├── config_loader.py     # connections.yaml parser and syncer
+│   │   ├── models.py            # Pydantic v2 schemas
+│   │   ├── cli.py               # `kvlens` CLI entrypoint
+│   │   └── routers/
+│   │       ├── connections.py   # Connection endpoints, topology, clients & slowlog
+│   │       ├── keys.py          # Key browsing, inspection, memory & deletion
+│   │       ├── benchmark.py     # Latency probe, core suite, Lua profiler, cluster matrix
+│   │       └── pubsub.py        # Live Pub/Sub WebSocket streaming & message publishing
+│   └── tests/                   # Automated backend tests (135+ tests)
 ├── config/
-│   └── connections.yaml     # Declarative connection definitions
-├── dist/                    # Compiled frontend distribution (gitignored; built via npm run build)
-├── frontend/
-│   ├── package.json         # Frontend package configuration (Lucide, Vite)
-│   ├── vite.config.js       # Vite configuration
-│   └── src/
-│       ├── main.js          # Main client application logic
-│       ├── style.css        # Glassmorphic dark theme styles
-│       └── modules/         # Modular feature architecture
-└── tests/                   # Automated tests (115+ backend tests)
+│   └── connections.yaml         # Declarative connection definitions
+├── docs/                        # Architecture decision records, local testing & UI guidelines
+└── frontend/
+    ├── package.json             # React 19, TypeScript, Tailwind v4, shadcn/ui, Vite, Biome, Vitest, Playwright
+    ├── vite.config.ts           # Vite 8 + Tailwind v4 configuration
+    ├── dist/                    # Compiled frontend distribution (gitignored; bundled into wheel)
+    ├── e2e/                     # Playwright E2E suite against live Redis
+    └── src/
+        ├── App.tsx              # Root shell & lazy workspace routing
+        ├── components/          # shadcn/ui primitives & shared components
+        ├── features/            # Feature slices (keys, inspector, memory, slowlog, clients, topology, benchmark, pubsub, connections, layout)
+        ├── hooks/               # usePermissions (PROD / read-only gating)
+        ├── lib/                 # api-client, api-types (OpenAPI), ws-types, connection-lifecycle
+        └── stores/              # Zustand stores (connection-store, ui-store)
 ```
 
 ---
@@ -520,10 +579,10 @@ The `main` branch is protected by GitHub branch rules (`enforce_admins: true`). 
 
 ### Mandatory Pre-Commit Checklist
 Before committing or submitting a PR, verify:
-- [ ] **Frontend Build**: `cd frontend && npm run build` (0 errors, dist generated; `dist/` is gitignored).
-- [ ] **Backend Tests**: `PYTHONPATH=. pytest tests/` (115+ tests passed).
-- [ ] **Playwright E2E**: `cd frontend && npx playwright test` (26+ tests passed).
-- [ ] **Docs & Skills Sync**: All new features, UX conventions, and flags are documented in `AGENTS.md`, `SKILL.md`, `UI_UX_GUIDELINES.md`, and `README.md`.
+- [ ] **Frontend Checks & Build**: `cd frontend && npm run typecheck && npm run lint && npm test && npm run build` (0 errors).
+- [ ] **Backend Tests**: `pytest -q` (135+ tests passed).
+- [ ] **Playwright E2E**: `cd frontend && npm run test:e2e` (all 5 E2E suites passed).
+- [ ] **Docs & Skills Sync**: All new features, UX conventions, and flags are documented in `AGENTS.md`, `SKILL.md`, `docs/ARCHITECTURE_RECORDS.md`, and `README.md`.
 - [ ] **Branch Safety**: Never commit directly to `main`.
 
 ```bash
@@ -531,9 +590,9 @@ Before committing or submitting a PR, verify:
 git checkout -b feature/my-new-feature
 
 # 2. Complete verification pipeline
-cd frontend && npm run build
-PYTHONPATH=. pytest tests/
-cd frontend && npx playwright test
+cd frontend && npm run typecheck && npm run lint && npm test && npm run build
+cd .. && pytest -q
+cd frontend && npm run test:e2e
 
 # 3. Stage and commit your changes
 git add .

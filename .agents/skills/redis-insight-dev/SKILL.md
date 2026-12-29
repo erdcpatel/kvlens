@@ -15,47 +15,39 @@ This skill provides comprehensive instructions, code patterns, architectural ref
 
 ## 1. System Architecture & Component Roles
 
-### Backend (`app/`)
-- **`app/main.py`**:
+### Backend (`backend/app/`)
+- **`backend/app/main.py`**:
   - FastAPI application entrypoint.
-  - Registers REST routers (`/api/connections`, `/api/keys`, `/api/cluster`, etc.).
-  - Mounts compiled frontend static files from `dist/` (built via `npm run build`; gitignored) and serves fallback.
+  - Registers REST routers (`/api/connections`, `/api/keys`, `/api/benchmark`, `/api/pubsub`).
+  - Mounts compiled frontend static files from `frontend/dist/` (dev) or packaged `app/dist/` (wheel) with `GZipMiddleware`.
   - Configures CORS and application lifecycle events (`startup` / `shutdown`).
-- **`app/redis_manager.py`**:
-  - Central manager for all Redis connections.
-  - Implements connection pool caching keyed by `connection_id`.
-  - Distinguishes between standalone connections (`aioredis.Redis`) and cluster connections (`redis.asyncio.cluster.RedisCluster`).
+- **`backend/app/redis_manager.py`**:
+  - Central manager for all Redis connections (`aioredis.Redis` and `redis.asyncio.cluster.RedisCluster`).
   - Sets `client_name="redisinsight-py"` on every connection.
   - Enforces non-blocking operations: cursor-based `SCAN` with `asyncio.Semaphore(25)`, batch `UNLINK`, and `MEMORY USAGE` analysis.
-- **`app/models.py`**:
-  - Pydantic v2 schemas for connection configs, key inspection, bulk delete requests, slowlog records, benchmark results, and memory analysis (including `TtlHorizonBucket`, `TtlLeakNamespace`, `TtlForecastAnalysis`).
-- **`app/db.py`**:
-  - SQLite database abstraction (`connections.db`).
-  - Automatic encryption and decryption of Redis passwords using Fernet (AES-128-CBC) with key stored in `.secret.key`.
-- **`app/config_loader.py`**:
-  - Parses `config/connections.yaml` and synchronizes static connection definitions into SQLite on application startup.
-- **`app/routers/`**:
-  - `connections.py`: CRUD for connections, health checks, cluster topology, keyspace overview, connected clients, and slowlog.
-  - `keys.py`: Key pattern search, cursor scanning, single/bulk key deletion, TTL updates, hash/list pagination, and CSV/TXT key exports.
+- **`backend/app/models.py`**:
+  - Pydantic v2 schemas for connection configs, key inspection, bulk delete requests, slowlog records, benchmark results, and memory analysis.
+- **`backend/app/db.py` & `backend/app/config_loader.py`**:
+  - SQLite database (`connections.db`) with Fernet password encryption (`.secret.key`) and `config/connections.yaml` sync.
+- **`backend/app/routers/`**:
+  - `connections.py`, `keys.py`, `benchmark.py`, `pubsub.py`.
 
-### Frontend (`frontend/src/`)
-- **`frontend/src/main.js`**:
-  - Application initialization and bootstrap.
-  - DOM event listeners for top navigation tabs (`.ws-tab-btn`), sidebar interactions, and modals.
-  - Coordinates between specialized modules.
-- **`frontend/src/modules/`**:
-  - **`state.js`**: Central shared state (`activeConnection`, `readOnlyMode`, `connectedClusters`, `activeTab`, `treeFolderPageLimits`).
-  - **`keys.js`**: Flat Table & Virtual Folder Tree rendering, multi-delimiter tokenization, delimiter chip bar, custom delimiter popover, TTL filter selector, sticky table headers (`position: sticky; top: 0`), dynamic tbody spacers, folder child key pagination (200 keys/folder cap), surgical deletion (`removeKeySurgically(keyName)`), and row-level key inspection.
-  - **`inspector.js`**: Slide-Over right drawer key inspector (`#keyDetailModal`, `z-index: 1050`), field-level editing/pagination, and drawer-level key deletion with surgical row removal (`registerInspectorKeyDeleted`).
-  - **`memory.js`**: Memory overview, BigKeys leaderboard, TTL Expiry Horizon cards & stacked progress bar, Persistent Keys Leak Audit table, and Deep Scan Safety Modal gate.
-  - **`benchmark.js`**: 4-level diagnostic benchmark engine (Level 1 Probe, Level 2 Commands, Level 3 Lua Sandbox, Level 4 Cluster Matrix).
-  - **`clients.js`**: Connected clients table, search filter, `[THIS APP]` badge highlighting, and client kill action.
-  - **`slowlog.js`**: Slowlog fetching across cluster shards, latency badges, time horizon filtering (`All`, `5m`, `15m`, `1h`, `24h`), relative time tags, slowlog export (JSON & CSV), command zoom detail modal with Lua script inspector, and slowlog reset.
-  - **`topology.js`**: Cluster node discovery table, master/replica hierarchy, slot allocation, and keyspace node distribution.
-  - **`actions.js`**: Export modal logic (CSV/TXT with TTL filtering), bulk delete two-stage safety gate, centered dialog confirmation modals (`z-index: 1100`), and single key delete confirmations.
-  - **`toast.js`**: Glassmorphic non-blocking toast notifications (`showToast`), resilient `copyToClipboard` with fallback, and in-place feedback helpers.
-- **`frontend/src/style.css`**:
-  - Modern dark glassmorphic styling, responsive grid, compact toolbar layouts (`.keys-actions-bar`, flush `.ttl-filter-control-wrap`), sticky table headers (`.data-table thead th`), tab pane layouts, animations, and typography.
+### Frontend (`frontend/src/`) — React 19 + TypeScript + Tailwind v4 + shadcn/ui
+- **`frontend/src/lib/`**:
+  - `api-client.ts`: Typed HTTP wrapper injecting `X-Connection-ID`, registering `AbortController`s with `connection-lifecycle.ts`, and discarding stale cross-cluster responses (`dropIfStale: true`).
+  - `api-types.ts`: Generated from FastAPI OpenAPI via `npm run gen:api` (`openapi-typescript`).
+  - `ws-types.ts`: Typed Pub/Sub WebSocket client & server frames.
+  - `connection-lifecycle.ts`: Single `connId`-scoped registry for in-flight `AbortController`s and live `WebSocket`s (`abortByTag`, `teardownConnection`, `registerWebSocket`).
+  - `format.ts`, `matchers.ts`, `utils.ts`: Formatting helpers & local regex/glob/substring matcher.
+- **`frontend/src/stores/`**:
+  - `connection-store.ts`: Connections CRUD, active connection switching (triggers `teardownConnection`), global vitals polling, and discovery.
+  - `ui-store.ts`: Active workspace tab, sidebar collapse, theme toggle, Command Palette state, and active inspector/create dialogs.
+- **`frontend/src/features/`**:
+  - `layout/`: `AppShell`, `TopNavbar` (global vitals capsule + Diagnostics dropdown), `Sidebar`, `CommandPalette` (`Cmd/Ctrl+K`).
+  - `connections/`: `ConnectionList`, `ConnectionCard`, `ConnectionFormDialog` (with Cluster Auto-Discovery & Test Connection).
+  - `keys/`: `KeysWorkspace`, `KeysToolbar`, `KeysTable` (`@tanstack/react-virtual`), `KeysTree` (multi-delimiter tree with 200-cap pagination), `keys-worker.ts` (Web Worker), `NamespaceHygieneDialog`, `SelectionActionBar`, `ExportKeysDialog`, `BulkDeleteDialog`.
+  - `inspector/`: `KeyInspectorSheet` (Slide-Over Sheet), `HashViewer` (`HSCAN` pagination), `StreamViewer` (ms timestamps + live filter), `CreateKeyDialog` (create & duplicate).
+  - `memory/`, `slowlog/`, `clients/`, `topology/`, `benchmark/`, `pubsub/`: Lazy-loaded diagnostic workspaces guarded by `ClusterPromptCard` (Rule 6).
 
 
 ---
@@ -95,28 +87,22 @@ async def delete_key(
 ```
 
 ### D. Cluster Switching Lifecycle & Zero Auto-Command Firing
-- When a user switches to another cluster:
-  - **ONLY** the landing screen (Keys Browser) automatically refreshes keys.
-  - All diagnostic tabs (**Memory Studio**, **Benchmark Studio**, **Slowlog Profiler**, **Connected Clients**, **Cluster Topology**) **MUST NEVER** automatically fire background Redis queries or scans.
-  - Every diagnostic module must export a `reset<Feature>State(conn)` and a `render<Feature>ClusterPrompt(conn)` function registered with `registerClusterSwitchedCallback`.
-  - When invoked, reset any active in-flight requests, clear cached tables/metrics, and render an explicit prompt card displaying the newly active cluster's identity.
-  - To prevent Frankenstein views caused by network race conditions, every async response handler must verify:
-    ```javascript
-    if (state.selectedConnectionId !== targetConnId) {
-      console.warn("Discarding response for switched cluster:", targetConnId);
-      return;
-    }
-    ```
+- When a user switches to another cluster (`useConnectionStore.getState().selectConnection(id)`):
+  - `teardownConnection(previousConnId)` in `frontend/src/lib/connection-lifecycle.ts` immediately aborts all in-flight `AbortController`s and closes any open Pub/Sub `WebSocket` for the previous cluster.
+  - **ONLY** the landing screen (Keys Browser) automatically scans keys.
+  - All diagnostic workspaces (**Memory Studio**, **Benchmark Studio**, **Slowlog Profiler**, **Connected Clients**, **Cluster Topology**, **Pub/Sub Studio**) reset local state in a `useEffect([activeConnectionId])` hook and render `<ClusterPromptCard />` until the user explicitly clicks the action button.
+  - All API requests pass `{ connId: activeConnectionId, dropIfStale: true, tag }` to `apiClient`, which automatically drops out-of-order responses from a previous cluster.
 
-### E. In-Flight Scan Cancellation via AbortController
-- Keyspace analysis and memory profiling operations can take several seconds across large clusters.
-- Always initialize an `AbortController` before triggering network requests:
-  ```javascript
-  if (activeMemoryAnalysisAbortController) {
-    try { activeMemoryAnalysisAbortController.abort(); } catch (_) {}
-  }
-  activeMemoryAnalysisAbortController = new AbortController();
-  const currentSignal = activeMemoryAnalysisAbortController.signal;
+### E. In-Flight Scan Cancellation via `connection-lifecycle.ts`
+- Pass a `tag` (e.g. `'memory-scan'`) to `apiClient.post(...)`, and call `abortByTag('memory-scan')` from the UI's visible **Cancel Scan** button:
+  ```ts
+  const res = await apiClient.post<MemoryAnalysisResponse>('/api/memory/analyze', payload, {
+    connId: activeConnectionId,
+    dropIfStale: true,
+    tag: 'memory-scan',
+  });
+  // Cancel button handler:
+  abortByTag('memory-scan');
   ```
 - Pass `signal: currentSignal` in `fetch(url, { signal })`.
 - Catch `AbortError` explicitly and restore safe state without displaying error modals:
@@ -149,15 +135,14 @@ When grouping keys in the Virtual Folder tree:
 
 ## 4. UI/UX Architecture & In-Pane Identity
 
-1. **Global Context Single Source of Truth & Zero Redundancy**:
-   - Active cluster metadata (cluster name, host:port, DB, environment badge, topology status) is retained **solely in the Global Top Header Bar** (`#topConnContainer`) and Left Sidebar.
-   - Sub-headers, subtitle badge clusters, and inner target capsules are stripped from workspace tab panes to reclaim vertical screen space and prevent state drift.
-   - Global vitals capsule in the top-right navbar serves as the single authoritative source for telemetry; navigation tabs and section H1 headers do not duplicate count badges.
-   - Key inspection uses an ergonomic right **Slide-Over Drawer** (`#keyDetailModal`), leaving the keys table visible and interactive.
+1. **Global Context Single Source of Truth & Dual-Theme Contrast**:
+   - Active connection metadata (name, environment badge, read-only lock, node count, DBSIZE, memory, latency) is retained **solely in the bottom `StatusBar`** (`vitals-capsule`) and Left Sidebar (`Sidebar.tsx`).
+   - Key inspection (`KeyInspectorSheet.tsx`) uses Layout 1 inline split-pane inside `KeysWorkspace.tsx` and a right `<Sheet />` overlay from diagnostic tabs.
+   - **Obsidian Craft (dark) / Daylight Paper (light) WCAG AA/AAA Rule**: Always pair accent text classes with both light and dark shades (e.g. `text-cyan-700 dark:text-cyan-300`, `text-amber-800 dark:text-amber-300`, `text-emerald-700 dark:text-emerald-400`, `text-purple-700 dark:text-purple-300`, `text-red-700 dark:text-red-400`).
 2. **Redis Stream Inspector Standards**:
    - Parse millisecond timestamps from Stream IDs (`<timestamp>-<seq>`), rendering full date/time and relative time tags (`1S AGO`).
-   - Provide an instant client-side search/filter (`#streamFilterInput`) matching IDs, field names, and values with live count badges.
-   - Provide one-click copy buttons for Entry ID and full Entry JSON with visual checkmark feedback.
+   - Provide an instant client-side search/filter in `StreamViewer.tsx` matching IDs, field names, and values with live count badges.
+   - Provide one-click `<CopyButton />` controls for Entry ID and full Entry JSON.
 3. **Number & Memory Formatting**:
    - Format numbers using `.toLocaleString()` (e.g., `1,000`, `25,400`).
    - Format byte memory with standard binary units (`B`, `KB`, `MB`, `GB`) to 2 decimal places.
@@ -181,45 +166,39 @@ When grouping keys in the Virtual Folder tree:
 ## 6. Local Testing & Verification Runbook
 
 ### Environment Setup
-- Python 3.13 venv path: `/Users/dhavalpatel/workspace/venv/py313/bin/python`
+- Python 3.10+ virtualenv (`.venv` in repo root; `pytest` picks up `pythonpath = ["backend"]` from `pyproject.toml`)
 - Standalone Redis: `127.0.0.1:6379`
-- 6-Node Redis Cluster: Ports `7000-7005` (managed via `./scripts/manage_local_redis.sh`)
-  - *Note on macOS*: macOS AirPlay Receiver listens on port 7000 (`afs3-fileserver`). Cluster tests verify port availability and gracefully skip port 7000 if occupied by macOS services.
+- 6-Node Redis Cluster: Ports `7000-7005` (managed via `./scripts/manage_local_redis.sh` or Docker `--network host`)
+  - *Note on macOS*: macOS AirPlay Receiver listens on port 7000 (`afs3-fileserver`). Cluster tests verify port availability and gracefully skip port 7000 if occupied or not running.
 
-### Build Frontend
+### Build & Verify Frontend
 ```bash
-cd /Users/dhavalpatel/workspace/redis-insight-py/frontend
-npm run build
+cd frontend
+npm run typecheck && npm run lint && npm test && npm run build
 ```
 
 ### Run Backend Pytest Suite
 ```bash
-cd /Users/dhavalpatel/workspace/redis-insight-py
-PYTHONPATH=. /Users/dhavalpatel/workspace/venv/py313/bin/pytest tests/
+pytest -q
 ```
-Expected: 120+ tests pass (1 skipped for macOS AirPlay port 7000).
+Expected: 135+ tests pass (136 passed when 6-node cluster is running on port 7000).
 
 ### Run Playwright Browser E2E Tests
 ```bash
-cd /Users/dhavalpatel/workspace/redis-insight-py/frontend
-npx playwright test
+cd frontend
+npm run test:e2e
 ```
-Expected: 27+ tests pass (1 skipped for macOS AirPlay port 7000).
+Expected: 6/6 specs pass (including `06_cluster_popups_and_switching.spec.js` when 6-node Redis Cluster is running on port 7000).
 
 ---
 
 ## 7. Adding New Analytical Workspace Tabs
 
 To add a new analytical diagnostic surface:
-1. In `frontend/src/main.js`, add a tab navigation button in `#workspaceTabsBar` with class `.ws-tab-btn` and `data-tab="<tabName>"`.
-2. Add a corresponding tab pane element with class `.ws-tab-pane ws-dashboard-pane modal-backdrop` and ID `#<feature>Modal` inside `.workspace-container`.
-3. In `frontend/src/modules/<feature>.js`, export:
-   - `open<Feature>Modal()`: activates the tab and checks if data needs to be loaded.
-   - `reset<Feature>State(conn)`: resets state on cluster switch and displays prompt card.
-   - `render<Feature>ClusterPrompt(conn)`: displays zero-fetch prompt card with target cluster name, host:port, and explicit query button.
-4. Wire `reset<Feature>State` into `registerClusterSwitchedCallback` in `main.js`.
-5. Ensure `updateAllPaneClusterContexts` sets `#<feature>TargetSubtitle` with active cluster badges.
-6. In `frontend/e2e/`, add Playwright E2E assertions for tab switching, prompt display, and explicit query execution.
+1. Add the tab ID to `WorkspaceTab` in `frontend/src/stores/ui-store.ts` and register it in `TopNavbar.tsx` and `AppShell.tsx` via `React.lazy`.
+2. Create `frontend/src/features/<feature>/<Feature>Workspace.tsx` with a zero-fetch `<ClusterPromptCard />` shown whenever switching connections (Rule 6).
+3. Wire connection-change reset logic via `useConnectionStore.subscribe(...)` (discarding stale cross-cluster responses via `dropIfStale: true`).
+4. In `frontend/e2e/`, add Playwright E2E assertions for tab switching, prompt display, and explicit query execution.
 
 ---
 
@@ -237,12 +216,11 @@ Redis Pub/Sub Studio provides real-time event streaming and message inspection:
 
 ## 9. UI/UX, Performance & Toast Standards
 
-1. **Zero Native Alerts & Dialog System**: Never use `window.alert()`, `window.confirm()`, or `window.prompt()`. Always use `showToast(msg, type)` from `frontend/src/modules/toast.js` and promise-based dialogs (`showConfirmDialog`, `showPromptDialog`, `showAddHashFieldDialog`) from `frontend/src/modules/dialog.js`.
-2. **In-Place Copy Feedback**: Use `triggerButtonFeedback(btn, "Copied!")` and `copyToClipboard(text)` which provides automatic fallback (`document.execCommand('copy')`) for unprivileged/HTTP environments.
+1. **Zero Native Alerts & Dialog System**: Never use `window.alert()`, `window.confirm()`, or `window.prompt()`. Always use `sonner` toasts (`toast.success`/`error`/`warning`/`info`) and shadcn/ui `<AlertDialog />` / `<Dialog />`.
+2. **In-Place Copy Feedback**: Use `<CopyButton />` (`frontend/src/components/shared/CopyButton.tsx`), which includes clipboard fallback for unprivileged/HTTP environments.
 3. **Large Keyspace Performance (100K - 1M Keys)**:
-   - Tables with >100 keys use virtual windowing (`renderKeysFlatTable()`), rendering only ~60 visible rows with dynamic top/bottom spacers calculated at a fixed `44px` row height.
-   - Use event delegation on container elements (`#gridViewerContainer`) instead of attaching per-row click handlers.
-   - In Virtual Folder Tree View, lazily render sub-hierarchies only upon expansion (`isExpanded`), keeping collapsed DOM footprint minimal.
+   - Tables and trees use virtual windowing via `@tanstack/react-virtual` (`KeysTable.tsx` at `44px`, `KeysTree.tsx` at `36px`).
+   - In Virtual Folder Tree View, lazily render sub-hierarchies only upon expansion, capping rendered children at 200 per folder.
 4. **Dual-Mode Keyspace Search & In-Memory Instant Filter**:
    - `searchScope: "local"` executes regex/glob/substring filtering against in-memory key rows in `< 1ms` (~0.2ms) without making network calls to Redis.
    - Matcher supports Regex literals (`/pattern/flags`), Glob patterns (`*`, `?`), and case-insensitive substrings.
@@ -253,7 +231,7 @@ Redis Pub/Sub Studio provides real-time event streaming and message inspection:
 7. **FastAPI Response Gzip Compression**:
    - `GZipMiddleware(minimum_size=1000)` automatically compresses all API payloads >= 1KB, providing 85–90% network transfer reduction for keyspace queries.
 8. **Web Worker Keyspace Indexing & Namespace Studio**:
-   - Multi-threaded Web Worker (`keys-worker.js`) performs background regex evaluation, prefix tokenization, and key hygiene analysis without freezing the browser's UI thread.
+   - Multi-threaded Web Worker (`frontend/src/features/keys/keys-worker.ts`) performs background regex evaluation, prefix tokenization, and key hygiene analysis without freezing the browser's UI thread.
 9. **Responsive Keys Actions Bar & Zero Horizontal Clipping**:
    - `.keys-actions-bar` uses `flex-wrap: wrap; gap: 0.45rem;` to ensure buttons (`Batch`, `Load More`, `Namespaces`, `Export`, `Bulk Delete`) never clip or require horizontal scrolling.
    - Status telemetry is formatted compactly (`Loaded X / Y keys`) to preserve screen real estate.
@@ -265,9 +243,9 @@ Redis Pub/Sub Studio provides real-time event streaming and message inspection:
 Before committing or pushing any code, verify and complete this checklist:
 
 ```markdown
-- [ ] 1. Frontend Build: `cd frontend && npm run build` (0 errors, dist generated; `dist/` is gitignored).
-- [ ] 2. Backend Pytest: `PYTHONPATH=. pytest tests/` (120+ tests passed).
-- [ ] 3. Playwright E2E: `cd frontend && npx playwright test` (27+ tests passed).
+- [ ] 1. Frontend Checks & Build: `cd frontend && npm run typecheck && npm run lint && npm test && npm run build` (0 errors; `frontend/dist/` is gitignored).
+- [ ] 2. Backend Pytest: `pytest -q` (135+ tests passed).
+- [ ] 3. Playwright E2E: `cd frontend && npm run test:e2e` (all standalone + cluster specs passed).
 - [ ] 4. Documentation & Skills Synchronization:
       - `AGENTS.md` updated with any new architecture rules, flags, or modules.
       - `.agents/skills/redis-insight-dev/SKILL.md` updated with new runbooks or APIs.

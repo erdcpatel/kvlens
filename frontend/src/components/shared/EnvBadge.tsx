@@ -7,11 +7,11 @@ export interface EnvBadgeProps {
 }
 
 const ENV_STYLES: Record<string, string> = {
-  PROD: 'border-red-500/40 bg-red-500/15 text-red-400',
-  UAT: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
-  STAGING: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
-  DEV: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
-  LOCAL: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
+  PROD: 'border-red-500/40 bg-red-500/12 text-red-700 dark:text-red-400',
+  UAT: 'border-amber-500/40 bg-amber-500/12 text-amber-800 dark:text-amber-300',
+  STAGING: 'border-amber-500/40 bg-amber-500/12 text-amber-800 dark:text-amber-300',
+  DEV: 'border-sky-500/40 bg-sky-500/12 text-sky-700 dark:text-sky-300',
+  LOCAL: 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
 };
 
 export function EnvBadge({ env, className }: EnvBadgeProps) {

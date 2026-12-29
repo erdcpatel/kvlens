@@ -202,15 +202,20 @@ export default function MemoryWorkspace() {
                 </span>
                 <Badge
                   variant={
-                    overview.fragmentation_status === 'healthy'
-                      ? 'success'
-                      : overview.fragmentation_status === 'warning'
-                        ? 'warning'
-                        : 'destructive'
+                    overview.used_memory_bytes < 10 * 1024 * 1024
+                      ? 'secondary'
+                      : overview.fragmentation_status === 'healthy'
+                        ? 'success'
+                        : overview.fragmentation_status === 'warning'
+                          ? 'warning'
+                          : 'destructive'
                   }
+                  title="RSS / Used memory ratio. Values below 10 MB used memory reflect OS allocator baseline."
                   className="text-[9px]"
                 >
-                  {overview.fragmentation_status}
+                  {overview.used_memory_bytes < 10 * 1024 * 1024
+                    ? 'low sample'
+                    : overview.fragmentation_status}
                 </Badge>
               </div>
             </CardContent>

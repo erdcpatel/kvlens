@@ -5,7 +5,7 @@ const API = 'http://127.0.0.1:8001';
 async function ensureLocalConnection(request) {
   const listRes = await request.get(`${API}/api/connections`);
   const list = await listRes.json();
-  let conn = list.find((c) => c.host === '127.0.0.1' && Number(c.port) === 6379 && !c.readonly);
+  let conn = list.find((c) => (c.host === '127.0.0.1' || c.host === 'localhost') && Number(c.port) === 6379 && !c.read_only);
   if (!conn) {
     const res = await request.post(`${API}/api/connections`, {
       data: {
@@ -13,9 +13,9 @@ async function ensureLocalConnection(request) {
         host: '127.0.0.1',
         port: 6379,
         db: 0,
-        environment: 'LOCAL',
-        is_cluster: false,
-        readonly: false,
+        env: 'LOCAL',
+        conn_type: 'standalone',
+        read_only: false,
       },
     });
     conn = await res.json();
@@ -68,6 +68,6 @@ test.describe('Phase 4: Core Diagnostic Workspaces (Memory, Slowlog, Clients, To
     await page.getByTestId('nav-tab-topology').click();
     await page.getByTestId('cluster-prompt-card-cta').click();
     await expect(page.getByTestId('topology-workspace')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByTestId('topology-workspace')).toContainText('127.0.0.1');
+    await expect(page.getByTestId('topology-workspace')).toContainText(/127\.0\.0\.1|localhost/);
   });
 });

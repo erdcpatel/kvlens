@@ -2,6 +2,8 @@ import { Clock, CopyPlus, Download, Loader2, RefreshCw, Save, Trash2 } from 'luc
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { CopyButton } from '@/components/shared/CopyButton';
+import { JsonViewer } from '@/components/shared/JsonViewer';
+import { TypeBadge } from '@/components/shared/TypeBadge';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,7 +14,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -25,13 +26,14 @@ import {
 import { useKeysStore } from '@/features/keys/keys-store';
 import { usePermissions } from '@/hooks/usePermissions';
 import { ApiError, apiClient, isAbortOrStaleError } from '@/lib/api-client';
-import { formatBytes, formatNumber, formatTtl } from '@/lib/format';
+import { formatBytes, formatIdleTime, formatNumber, formatTtl } from '@/lib/format';
 import { useConnectionStore } from '@/stores/connection-store';
 import { useUiStore } from '@/stores/ui-store';
 import { HashViewer } from './HashViewer';
 import { StreamViewer } from './StreamViewer';
 
 export interface KeyDetailPayload {
+  idle_time_seconds?: number | null;
   name: string;
   type: string;
   ttl: number;
@@ -326,9 +328,7 @@ export function KeyInspectorSheet() {
     return (
       <div className="space-y-2">
         <CopyButton value={pretty} label="Copy JSON" />
-        <pre className="max-h-[60vh] overflow-auto rounded-md border border-border bg-background/80 p-3 font-mono text-xs text-foreground">
-          {pretty}
-        </pre>
+        <JsonViewer value={pretty} />
       </div>
     );
   };
@@ -344,23 +344,40 @@ export function KeyInspectorSheet() {
                 <CopyButton value={activeDetailKey} label="" className="size-6 px-0" />
               ) : null}
             </div>
-            <SheetDescription className="flex flex-wrap items-center gap-2 pt-1">
+            <SheetDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">
               {detail ? (
                 <>
-                  <Badge variant="default">{detail.type}</Badge>
+                  <TypeBadge type={detail.type} />
                   <span className="font-mono text-[11px]">TTL: {formatTtl(detail.ttl)}</span>
                   {detail.memory_bytes !== null && detail.memory_bytes !== undefined ? (
-                    <span className="font-mono text-[11px]">
-                      Mem: {formatBytes(detail.memory_bytes)}
-                    </span>
+                    <>
+                      <span className="text-border">·</span>
+                      <span className="font-mono text-[11px]">
+                        Mem: {formatBytes(detail.memory_bytes)}
+                      </span>
+                    </>
                   ) : null}
                   {detail.length !== null && detail.length !== undefined ? (
-                    <span className="font-mono text-[11px]">
-                      Len: {formatNumber(detail.length)}
-                    </span>
+                    <>
+                      <span className="text-border">·</span>
+                      <span className="font-mono text-[11px]">
+                        Len: {formatNumber(detail.length)}
+                      </span>
+                    </>
+                  ) : null}
+                  {detail.idle_time_seconds !== null && detail.idle_time_seconds !== undefined ? (
+                    <>
+                      <span className="text-border">·</span>
+                      <span
+                        className="font-mono text-[11px] text-muted-foreground"
+                        title="Time since last access (OBJECT IDLETIME)"
+                      >
+                        Idle: {formatIdleTime(detail.idle_time_seconds)}
+                      </span>
+                    </>
                   ) : null}
                   {detail.encoding ? (
-                    <span className="font-mono text-[11px] text-muted-foreground">
+                    <span className="rounded border border-border bg-muted/60 px-1.5 py-0 font-mono text-[10px] text-muted-foreground">
                       {detail.encoding}
                     </span>
                   ) : null}
@@ -434,16 +451,18 @@ export function KeyInspectorSheet() {
               </Button>
               {!isReadOnly && activeDetailKey ? (
                 <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-7 px-2 text-[11px]"
-                    onClick={() => openKeyCreate(activeDetailKey)}
-                  >
-                    <CopyPlus className="size-3" />
-                    <span>Duplicate</span>
-                  </Button>
+                  {detail?.type?.toLowerCase() !== 'stream' ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2 text-[11px]"
+                      onClick={() => openKeyCreate(activeDetailKey)}
+                    >
+                      <CopyPlus className="size-3" />
+                      <span>Duplicate</span>
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     variant="destructive"

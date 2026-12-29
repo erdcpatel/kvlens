@@ -6,7 +6,7 @@ async function ensureLocalConnection(request) {
   const listRes = await request.get(`${API}/api/connections`);
   const list = await listRes.json();
   const existing = list.find(
-    (c) => c.host === '127.0.0.1' && Number(c.port) === 6379 && !c.readonly,
+    (c) => (c.host === '127.0.0.1' || c.host === 'localhost') && Number(c.port) === 6379 && !c.read_only,
   );
   if (existing) return existing;
 
@@ -16,9 +16,9 @@ async function ensureLocalConnection(request) {
       host: '127.0.0.1',
       port: 6379,
       db: 0,
-      environment: 'LOCAL',
-      is_cluster: false,
-      readonly: false,
+      env: 'LOCAL',
+      conn_type: 'standalone',
+      read_only: false,
     },
   });
   expect(createRes.ok()).toBeTruthy();

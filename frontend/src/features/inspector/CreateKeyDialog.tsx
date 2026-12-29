@@ -1,4 +1,4 @@
-import { Loader2, Plus, Trash2 } from 'lucide-react';
+import { Braces, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -223,12 +223,55 @@ export function CreateKeyDialog() {
                 onChange={(e) => setTtl(e.target.value)}
                 placeholder="No expiration"
               />
+              <div className="flex flex-wrap gap-1">
+                {[
+                  { label: 'No TTL', val: '' },
+                  { label: '5m', val: '300' },
+                  { label: '1h', val: '3600' },
+                  { label: '24h', val: '86400' },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => setTtl(preset.val)}
+                    className={`rounded border px-1.5 py-0.5 font-mono text-[10px] transition-colors cursor-pointer ${
+                      ttl === preset.val
+                        ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                        : 'border-border bg-muted/40 text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
           {keyType === 'string' ? (
             <div className="space-y-1.5">
-              <Label htmlFor="new-key-val">Value</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="new-key-val">Value</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-6 px-2 text-[11px]"
+                  onClick={() => {
+                    try {
+                      const parsed = JSON.parse(stringValue);
+                      setStringValue(JSON.stringify(parsed, null, 2));
+                      toast.success('Formatted valid JSON');
+                    } catch (err) {
+                      toast.error(
+                        `Invalid JSON: ${err instanceof Error ? err.message : 'parse error'}`,
+                      );
+                    }
+                  }}
+                >
+                  <Braces className="size-3" />
+                  <span>Format JSON</span>
+                </Button>
+              </div>
               <textarea
                 id="new-key-val"
                 rows={5}

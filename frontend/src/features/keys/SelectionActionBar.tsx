@@ -1,4 +1,4 @@
-import { Clock, Loader2, Trash2, X } from 'lucide-react';
+import { Clock, Download, Loader2, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -104,7 +104,7 @@ export function SelectionActionBar() {
   return (
     <>
       <div
-        className="flex items-center justify-between gap-3 border-t border-primary/40 bg-primary/10 px-4 py-2 text-xs backdrop-blur-sm"
+        className="flex items-center justify-between gap-3 border-t border-primary/40 bg-card/95 px-4 py-2 text-xs shadow-[0_-8px_24px_rgba(0,0,0,0.28)] backdrop-blur-sm"
         data-testid="selection-action-bar"
       >
         <span className="font-medium text-foreground">
@@ -113,6 +113,35 @@ export function SelectionActionBar() {
         </span>
 
         <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 px-2.5 text-xs"
+            onClick={() => {
+              const allKeys = useKeysStore.getState().keys;
+              const byName = new Map(allKeys.map((k) => [k.name, k]));
+              const lines = ['key,type,ttl_seconds'];
+              for (const name of selectedKeys) {
+                const row = byName.get(name);
+                lines.push(
+                  `"${String(name).replace(/"/g, '""')}",${row?.type ?? ''},${row?.ttl ?? ''}`,
+                );
+              }
+              const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `kvlens-selected-${selectedKeys.size}.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
+              toast.success(`Exported ${selectedKeys.size} selected key(s) to CSV`);
+            }}
+            data-testid="batch-export-btn"
+          >
+            <Download className="size-3.5" />
+            <span>Export CSV</span>
+          </Button>
           <Button
             type="button"
             variant="outline"

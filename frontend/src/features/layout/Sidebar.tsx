@@ -57,6 +57,7 @@ export function Sidebar() {
           </Tooltip>
           <Button
             type="button"
+            variant="outline"
             size="sm"
             className="h-7 px-2 text-xs"
             onClick={openCreateConnection}

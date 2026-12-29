@@ -93,7 +93,7 @@ export function KeysToolbar({
     <div className="flex flex-col gap-2 border-b border-border bg-surface/60 px-3 py-2">
       {/* Row 1: Search bar + View Mode + Actions */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative flex min-w-56 flex-1 items-center">
+        <div className="relative flex min-w-52 flex-1 items-center">
           <Search className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground" />
           <Input
             value={searchQuery}
@@ -108,8 +108,8 @@ export function KeysToolbar({
             }}
             placeholder={
               searchScope === 'local'
-                ? 'Filter loaded keys (substring, glob *, or /regex/i)...'
-                : 'Remote SCAN glob pattern (Enter to scan)...'
+                ? 'Filter keys (glob *, /regex/)...'
+                : 'Remote SCAN pattern (Enter)...'
             }
             className="h-8 pr-28 pl-8 text-xs"
             data-testid="keys-search-input"
@@ -339,34 +339,9 @@ export function KeysToolbar({
           <Download className="size-3" />
           <span className="hidden lg:inline">Export</span>
         </Button>
-
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="h-7 px-2 text-xs text-red-300 hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-200"
-          disabled={isReadOnly}
-          onClick={onOpenBulkDelete}
-          data-testid="open-bulk-delete-btn"
-        >
-          <Trash2 className="size-3" />
-          <span className="hidden lg:inline">Bulk Delete</span>
-        </Button>
-
-        <Button
-          type="button"
-          size="sm"
-          className="h-7 px-2.5 text-xs"
-          disabled={isReadOnly}
-          onClick={() => openKeyCreate()}
-          data-testid="new-key-btn"
-        >
-          <Plus className="size-3.5" />
-          <span>New Key</span>
-        </Button>
       </div>
 
-      {/* Row 2: Type filter pills + TTL filter + compact telemetry */}
+      {/* Row 2: Type filter pills + TTL filter + compact telemetry + Bulk Delete + New Key */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1">
           {TYPE_PILLS.map((pill) => (
@@ -417,6 +392,29 @@ export function KeysToolbar({
             Loaded {formatNumber(keysCount)}
             {totalEstimate !== null ? ` / ${formatNumber(totalEstimate)}` : ''} keys
           </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-6 px-2 text-[11px] text-red-700 hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-800 dark:text-red-300 dark:hover:text-red-200"
+            disabled={isReadOnly}
+            onClick={onOpenBulkDelete}
+            data-testid="open-bulk-delete-btn"
+          >
+            <Trash2 className="size-3" />
+            <span>Bulk Delete</span>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            className="h-6 px-2 text-[11px]"
+            disabled={isReadOnly}
+            onClick={() => openKeyCreate()}
+            data-testid="new-key-btn"
+          >
+            <Plus className="size-3" />
+            <span>New Key</span>
+          </Button>
         </div>
       </div>
     </div>

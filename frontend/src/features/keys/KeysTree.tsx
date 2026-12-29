@@ -2,6 +2,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { ChevronDown, ChevronRight, Folder, FolderOpen, KeyRound, Plus, X } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { TypeBadge } from '@/components/shared/TypeBadge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -201,9 +202,7 @@ export function KeysTree({ visibleKeys }: KeysTreeProps) {
                     >
                       <KeyRound className="size-3 shrink-0 text-sky-400" />
                       <span className="truncate font-mono">{row.keyItem.name}</span>
-                      <Badge variant="outline" className="ml-auto text-[10px]">
-                        {row.keyItem.type}
-                      </Badge>
+                      <TypeBadge type={row.keyItem.type} className="ml-auto" />
                       <span className="w-16 text-right font-mono text-[10px] text-muted-foreground">
                         {formatTtl(row.keyItem.ttl)}
                       </span>

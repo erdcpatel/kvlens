@@ -29,7 +29,7 @@ export function parseStreamIdTimestamp(id: string): {
   return {
     timestampMs: ms,
     formattedDate: date.toISOString().replace('T', ' ').replace('Z', ' UTC'),
-    relativeTime: formatRelativeTime(Math.floor(ms / 1000)).toUpperCase(),
+    relativeTime: formatRelativeTime(ms).toUpperCase(),
   };
 }
 

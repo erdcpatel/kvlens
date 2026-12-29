@@ -60,10 +60,12 @@ function HistogramChart({ buckets }: { buckets: HistogramBucket[] }) {
         <div key={b.label} className="grid grid-cols-12 items-center gap-2 text-[11px]">
           <span className="col-span-3 truncate font-mono text-muted-foreground">{b.label}</span>
           <div className="col-span-7 h-2 overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full rounded-full bg-cyan-400"
-              style={{ width: `${Math.min(100, Math.max(1, b.percentage))}%` }}
-            />
+            {b.count > 0 ? (
+              <div
+                className="h-full rounded-full bg-sky-500 dark:bg-cyan-400"
+                style={{ width: `${Math.min(100, Math.max(1.5, b.percentage))}%` }}
+              />
+            ) : null}
           </div>
           <span className="col-span-2 text-right font-mono text-foreground">
             {formatNumber(b.count)} ({b.percentage.toFixed(0)}%)

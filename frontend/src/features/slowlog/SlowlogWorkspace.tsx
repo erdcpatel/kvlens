@@ -246,7 +246,8 @@ export default function SlowlogWorkspace() {
 
         <Button
           size="sm"
-          variant="destructive"
+          variant="outline"
+          className="border-red-500/30 text-red-300 hover:border-red-500/50 hover:bg-red-500/15 hover:text-red-200"
           disabled={isReadOnly}
           onClick={() => setResetOpen(true)}
         >

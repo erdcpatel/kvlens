@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes, formatDurationMs, formatIdleTime, formatNumber, formatTtl } from './format';
+import {
+  formatBytes,
+  formatDurationMs,
+  formatIdleTime,
+  formatNumber,
+  formatRelativeTime,
+  formatTtl,
+} from './format';
 import { buildKeyMatcher } from './matchers';
 
 describe('format utilities', () => {
@@ -22,6 +29,13 @@ describe('format utilities', () => {
     expect(formatDurationMs(0.4)).toBe('400µs');
     expect(formatDurationMs(12.34)).toBe('12.3ms');
     expect(formatNumber(12345)).toBe((12345).toLocaleString());
+  });
+
+  it('formats relative time for both Unix seconds and milliseconds', () => {
+    const nowMs = Date.now();
+    expect(formatRelativeTime(nowMs - 2000)).toBe('just now');
+    expect(formatRelativeTime(Math.floor((nowMs - 120_000) / 1000))).toBe('2m ago');
+    expect(formatRelativeTime(nowMs - 7200_000)).toBe('2h ago');
   });
 });
 

@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, Eye, KeyRound, Loader2, Trash2 } fro
 import { useRef, useState } from 'react';
 import { CopyButton } from '@/components/shared/CopyButton';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { TypeBadge } from '@/components/shared/TypeBadge';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,26 +14,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/usePermissions';
 import { formatNumber, formatTtl } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useUiStore } from '@/stores/ui-store';
 import { type KeyItem, MEMORY_CEILING_KEYS, type SortField, useKeysStore } from './keys-store';
-
-const TYPE_BADGE_VARIANT: Record<
-  string,
-  'default' | 'purple' | 'warning' | 'success' | 'destructive' | 'secondary'
-> = {
-  string: 'default',
-  hash: 'purple',
-  list: 'warning',
-  set: 'success',
-  zset: 'warning',
-  stream: 'destructive',
-  'ReJSON-RL': 'secondary',
-};
 
 export interface KeysTableProps {
   visibleKeys: KeyItem[];
@@ -213,8 +200,8 @@ export function KeysTable({ visibleKeys }: KeysTableProps) {
                       isInspected
                         ? 'bg-primary/15'
                         : isChecked
-                          ? 'bg-primary/8'
-                          : 'hover:bg-accent/40',
+                          ? 'bg-primary/10'
+                          : 'odd:bg-card/20 hover:bg-accent/50',
                     )}
                     data-testid={`key-row-${vRow.index}`}
                   >
@@ -239,11 +226,18 @@ export function KeysTable({ visibleKeys }: KeysTableProps) {
                       </div>
                     </td>
                     <td className="w-28 px-3">
-                      <Badge variant={TYPE_BADGE_VARIANT[item.type] ?? 'default'}>
-                        {item.type}
-                      </Badge>
+                      <TypeBadge type={item.type} />
                     </td>
-                    <td className="w-28 px-3 font-mono text-[11px] text-muted-foreground">
+                    <td
+                      className={cn(
+                        'w-28 px-3 font-mono text-[11px]',
+                        item.ttl === -1
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : item.ttl === -2 || (item.ttl > 0 && item.ttl < 60)
+                            ? 'font-semibold text-red-700 dark:text-red-400'
+                            : 'font-medium text-amber-800 dark:text-amber-300',
+                      )}
+                    >
                       {formatTtl(item.ttl)}
                     </td>
                     <td

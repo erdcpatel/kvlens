@@ -60,9 +60,11 @@ export function formatDurationUs(us: number | null | undefined): string {
 
 export function formatRelativeTime(timestampMsOrIso: number | string | null | undefined): string {
   if (timestampMsOrIso === null || timestampMsOrIso === undefined) return '';
-  const ts = typeof timestampMsOrIso === 'number' ? timestampMsOrIso : Date.parse(timestampMsOrIso);
-  if (Number.isNaN(ts)) return '';
-  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  const raw =
+    typeof timestampMsOrIso === 'number' ? timestampMsOrIso : Date.parse(timestampMsOrIso);
+  if (Number.isNaN(raw)) return '';
+  const tsMs = typeof timestampMsOrIso === 'number' && raw > 0 && raw < 1e11 ? raw * 1000 : raw;
+  const diffSec = Math.max(0, Math.floor((Date.now() - tsMs) / 1000));
   if (diffSec < 5) return 'just now';
   if (diffSec < 60) return `${diffSec}s ago`;
   if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;

@@ -85,8 +85,18 @@ export default function TopologyWorkspace() {
           ) : null}
           {topology?.cluster_state ? (
             <Badge
-              variant={topology.cluster_state === 'ok' ? 'success' : 'destructive'}
-              className="text-[10px] uppercase"
+              variant={
+                topology.cluster_state === 'ok'
+                  ? 'success'
+                  : topology.cluster_state === 'standalone'
+                    ? 'outline'
+                    : 'destructive'
+              }
+              className={
+                topology.cluster_state === 'standalone'
+                  ? 'border-sky-500/30 bg-sky-500/15 text-[10px] uppercase text-sky-300'
+                  : 'text-[10px] uppercase'
+              }
             >
               state: {topology.cluster_state}
             </Badge>

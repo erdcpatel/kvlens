@@ -356,22 +356,24 @@ export function ConnectionFormDialog() {
               </select>
             </div>
 
-            <div className="flex items-end">
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                disabled={discovering}
-                onClick={handleDiscoverCluster}
-              >
-                {discovering ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Network className="size-3.5" />
-                )}
-                <span>Discover Cluster Nodes</span>
-              </Button>
-            </div>
+            {connType === 'cluster' ? (
+              <div className="flex items-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  disabled={discovering}
+                  onClick={handleDiscoverCluster}
+                >
+                  {discovering ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Network className="size-3.5" />
+                  )}
+                  <span>Discover Cluster Nodes</span>
+                </Button>
+              </div>
+            ) : null}
           </div>
 
           {connType === 'cluster' ? (

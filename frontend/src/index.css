@@ -32,55 +32,107 @@
 }
 
 :root {
-  --background: #f8fafc;
+  --background: #f1f5f9;
   --foreground: #0f172a;
-  --surface: #ffffff;
-  --card: #ffffff;
+  --surface: #f8fafc;
+  --card: #fafbfd;
   --card-foreground: #0f172a;
-  --popover: #ffffff;
+  --popover: #fafbfd;
   --popover-foreground: #0f172a;
-  --primary: #0284c7;
+  --primary: #0369a1;
   --primary-foreground: #f8fafc;
   --secondary: #e2e8f0;
   --secondary-foreground: #0f172a;
-  --muted: #f1f5f9;
+  --muted: #e8edf4;
   --muted-foreground: #475569;
+  --placeholder: #64748b;
   --accent: #e0f2fe;
   --accent-foreground: #0369a1;
   --destructive: #dc2626;
   --destructive-foreground: #fef2f2;
   --border: #cbd5e1;
-  --input: #cbd5e1;
+  --input: #94a3b8;
   --ring: #0284c7;
   --radius: 0.5rem;
+
+  /* JSON Syntax Tokens (Light) */
+  --json-key: #0369a1;
+  --json-string: #047857;
+  --json-number: #b45309;
+  --json-boolean: #6d28d9;
+  --json-null: #be123c;
+
+  /* Scrollbar Tokens (Light) */
+  --scrollbar-track: #f1f5f9;
+  --scrollbar-thumb: #cbd5e1;
+  --scrollbar-thumb-hover: #94a3b8;
 }
 
 .dark {
-  --background: #0b0f19;
+  --background: #0f1117;
   --foreground: #f1f5f9;
-  --surface: #111827;
-  --card: #131b2e;
+  --surface: #141720;
+  --card: #181c26;
   --card-foreground: #f1f5f9;
-  --popover: #131b2e;
+  --popover: #1d2230;
   --popover-foreground: #f1f5f9;
   --primary: #38bdf8;
   --primary-foreground: #082f49;
-  --secondary: #1e293b;
+  --secondary: #202636;
   --secondary-foreground: #e2e8f0;
-  --muted: #182235;
+  --muted: #1a1f2c;
   --muted-foreground: #94a3b8;
-  --accent: #1e293b;
-  --accent-foreground: #38bdf8;
+  --placeholder: #64748b;
+  --accent: #22293a;
+  --accent-foreground: #7dd3fc;
   --destructive: #ef4444;
   --destructive-foreground: #fef2f2;
-  --border: #1e293b;
-  --input: #253349;
+  --border: #262c3d;
+  --input: #2e354a;
   --ring: #38bdf8;
+
+  /* JSON Syntax Tokens (Dark — High-Visibility WCAG AA/AAA) */
+  --json-key: #7dd3fc;
+  --json-string: #6ee7b7;
+  --json-number: #fcd34d;
+  --json-boolean: #c4b5fd;
+  --json-null: #fda4af;
+
+  /* Scrollbar Tokens (Dark) */
+  --scrollbar-track: #0f1117;
+  --scrollbar-thumb: #2e354a;
+  --scrollbar-thumb-hover: #475569;
 }
 
 @layer base {
   * {
     border-color: var(--border);
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border-radius: 9999px;
+    border: 2px solid var(--scrollbar-track);
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--placeholder);
   }
 
   html,
@@ -100,6 +152,29 @@
   .font-mono {
     font-family: var(--font-mono);
   }
+}
+
+.json-key {
+  color: var(--json-key);
+  font-weight: 500;
+}
+
+.json-string {
+  color: var(--json-string);
+}
+
+.json-number {
+  color: var(--json-number);
+}
+
+.json-boolean {
+  color: var(--json-boolean);
+  font-weight: 600;
+}
+
+.json-null {
+  color: var(--json-null);
+  font-style: italic;
 }
 
 @keyframes kvlens-shimmer {

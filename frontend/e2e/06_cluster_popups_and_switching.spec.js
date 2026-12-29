@@ -54,14 +54,10 @@ test.describe('Phase QA-2: Live 6-Node Redis Cluster, Cluster Popups, Switching 
     test.skip(!clusterUp, 'Live 6-node Redis Cluster on port 7000 is not running');
 
     const standalone = await ensureStandaloneConnection(request);
-
-    // Clean up any leftover E2E cluster connection with the same name so we test the Add + Discover popup fresh
-    const existingList = await (await request.get(`${API}/api/connections`)).json();
-    for (const c of existingList) {
-      if (c.name === 'E2E 6-Node Cluster') {
-        await request.delete(`${API}/api/connections/${c.id}`);
-      }
-    }
+    const runId = Date.now();
+    const clusterConnName = `E2E 6-Node Cluster ${runId}`;
+    const invoiceKey = `{billing}:invoice:e2e-${runId}`;
+    const bulkPrefix = `bulkqa-${runId}`;
 
     const consoleErrors = [];
     const pageErrors = [];
@@ -70,14 +66,16 @@ test.describe('Phase QA-2: Live 6-Node Redis Cluster, Cluster Popups, Switching 
     });
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
-    await page.goto('/');
-    await expect(page.getByTestId('sidebar')).toBeVisible();
+    let clusterConn = null;
+    try {
+      await page.goto('/');
+      await expect(page.getByTestId('sidebar')).toBeVisible();
 
-    // 1. Add Connection Popup — Cluster Topology, Live Auto-Discovery & Test Connection
-    await page.getByTestId('add-connection-btn').click();
-    await expect(page.getByTestId('connection-dialog')).toBeVisible();
+      // 1. Add Connection Popup — Cluster Topology, Live Auto-Discovery & Test Connection
+      await page.getByTestId('add-connection-btn').click();
+      await expect(page.getByTestId('connection-dialog')).toBeVisible();
 
-    await page.locator('#conn-name').fill('E2E 6-Node Cluster');
+      await page.locator('#conn-name').fill(clusterConnName);
     await page.locator('#conn-host').fill('127.0.0.1');
     await page.locator('#conn-port').fill('7000');
     await page.locator('#conn-type').selectOption('cluster');
@@ -106,7 +104,7 @@ test.describe('Phase QA-2: Live 6-Node Redis Cluster, Cluster Popups, Switching 
 
     // Find newly created cluster connection and ensure connected
     const updatedList = await (await request.get(`${API}/api/connections`)).json();
-    const clusterConn = updatedList.find((c) => c.name === 'E2E 6-Node Cluster');
+    clusterConn = updatedList.find((c) => c.name === clusterConnName);
     expect(clusterConn).toBeTruthy();
 
     const clusterConnectBtn = page.getByTestId(`connect-btn-${clusterConn.id}`);
@@ -115,12 +113,12 @@ test.describe('Phase QA-2: Live 6-Node Redis Cluster, Cluster Popups, Switching 
     }
     await expect(page.getByTestId('vitals-nodes-btn')).toHaveText(/6 Nodes/i, { timeout: 10000 });
 
-    // Seed cluster keys across different hash slots for Inspector & Bulk Delete per-node popup
+    // Seed unique cluster keys across different hash slots for Inspector & Bulk Delete per-node popup
     const headers = { 'X-Connection-ID': clusterConn.id };
     await request.post(`${API}/api/keys`, {
       headers,
       data: {
-        key: '{billing}:invoice:e2e',
+        key: invoiceKey,
         type: 'string',
         value: JSON.stringify({ invoice: 42, status: 'paid' }),
         ttl: 3600,
@@ -128,17 +126,17 @@ test.describe('Phase QA-2: Live 6-Node Redis Cluster, Cluster Popups, Switching 
     });
     await request.post(`${API}/api/keys`, {
       headers,
-      data: { key: 'bulkqa:alpha', type: 'string', value: 'a', ttl: 300 },
+      data: { key: `${bulkPrefix}:alpha`, type: 'string', value: 'a', ttl: 300 },
     });
     await request.post(`${API}/api/keys`, {
       headers,
-      data: { key: 'bulkqa:beta', type: 'string', value: 'b', ttl: 300 },
+      data: { key: `${bulkPrefix}:beta`, type: 'string', value: 'b', ttl: 300 },
     });
 
     // 2. Cluster Key Inspector Split-Pane — Verify CRC16 Slot & Owning Primary Node badges + JsonViewer
     await page.getByTestId('refresh-keys-btn').click();
-    await expect(page.getByText('{billing}:invoice:e2e')).toBeVisible({ timeout: 10000 });
-    await page.getByText('{billing}:invoice:e2e').first().click();
+    await expect(page.getByText(invoiceKey)).toBeVisible({ timeout: 10000 });
+    await page.getByText(invoiceKey).first().click();
 
     await expect(page.getByTestId('key-inspector-sheet')).toBeVisible({ timeout: 8000 });
     await expect(page.getByTestId('key-inspector-sheet')).toContainText(/#\d+/);
@@ -149,7 +147,7 @@ test.describe('Phase QA-2: Live 6-Node Redis Cluster, Cluster Popups, Switching 
     await page.getByTestId('open-bulk-delete-btn').click();
     await expect(page.getByTestId('bulk-delete-dialog')).toBeVisible();
 
-    await page.locator('#bulk-pattern').fill('bulkqa:*');
+    await page.locator('#bulk-pattern').fill(`${bulkPrefix}:*`);
     await page.getByTestId('bulk-dry-run-btn').click();
     await expect(page.getByTestId('bulk-per-node-counts')).toBeVisible({ timeout: 10000 });
 
@@ -196,13 +194,18 @@ test.describe('Phase QA-2: Live 6-Node Redis Cluster, Cluster Popups, Switching 
     await themeBtn.click();
     await expect(page.locator('html')).toHaveClass(/dark/);
 
-    // Clean up seeded cluster key & test connection
-    await request.delete(`${API}/api/keys/${encodeURIComponent('{billing}:invoice:e2e')}`, {
-      headers,
-    });
-    await request.delete(`${API}/api/connections/${clusterConn.id}`);
-
-    expect(pageErrors).toEqual([]);
-    expect(consoleErrors).toEqual([]);
+      expect(pageErrors).toEqual([]);
+      expect(consoleErrors).toEqual([]);
+    } finally {
+      if (clusterConn) {
+        const headers = { 'X-Connection-ID': clusterConn.id };
+        await request
+          .delete(`${API}/api/keys/${encodeURIComponent(invoiceKey)}`, { headers })
+          .catch(() => {});
+        await request
+          .delete(`${API}/api/connections/${clusterConn.id}`)
+          .catch(() => {});
+      }
+    }
   });
 });

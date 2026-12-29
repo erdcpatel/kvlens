@@ -30,7 +30,9 @@ export interface SavedView {
 }
 
 export const MEMORY_CEILING_KEYS = 100_000;
-export const DEFAULT_DELIMITERS = [':', '/', '.', '::'];
+export const DEFAULT_DELIMITERS = [':', '/', '.'];
+export const STANDARD_DELIMITERS = [':', '/', '.', '-', '_'];
+export const AUTO_REFRESH_INTERVALS = [5, 10, 30, 60] as const;
 
 function storageKeyDelimiters(connId: string | null): string {
   return `redis_insight_tree_delimiters_${connId ?? 'default'}`;
@@ -52,7 +54,7 @@ function loadDelimiters(connId: string | null): string[] {
   } catch {
     // Fallback to defaults
   }
-  return [':'];
+  return [...DEFAULT_DELIMITERS];
 }
 
 function persistDelimiters(connId: string | null, delimiters: string[]): void {
@@ -101,6 +103,7 @@ interface KeysState {
   batchSize: number;
   viewMode: ViewMode;
   autoRefresh: boolean;
+  autoRefreshIntervalSec: number;
   delimiters: string[];
   selectedKeys: Set<string>;
   lastSelectedIndex: number | null;
@@ -122,10 +125,12 @@ interface KeysState {
   setBatchSize: (size: number) => void;
   setViewMode: (mode: ViewMode) => void;
   setAutoRefresh: (enabled: boolean) => void;
+  setAutoRefreshIntervalSec: (seconds: number) => void;
   toggleSort: (field: SortField) => void;
 
   addDelimiter: (d: string) => void;
   removeDelimiter: (d: string) => void;
+  toggleDelimiter: (d: string) => void;
 
   toggleSelectKey: (
     keyName: string,
@@ -164,7 +169,8 @@ const INITIAL_STATE = {
   batchSize: 100,
   viewMode: 'table' as ViewMode,
   autoRefresh: false,
-  delimiters: [':'],
+  autoRefreshIntervalSec: 10,
+  delimiters: [...DEFAULT_DELIMITERS],
   selectedKeys: new Set<string>(),
   lastSelectedIndex: null as number | null,
   savedViews: [] as SavedView[],
@@ -309,6 +315,7 @@ export const useKeysStore = create<KeysState>()(
     setBatchSize: (size) => set({ batchSize: size }),
     setViewMode: (mode) => set({ viewMode: mode }),
     setAutoRefresh: (enabled) => set({ autoRefresh: enabled }),
+    setAutoRefreshIntervalSec: (seconds) => set({ autoRefreshIntervalSec: seconds }),
 
     toggleSort: (field) =>
       set((s) => ({
@@ -334,6 +341,16 @@ export const useKeysStore = create<KeysState>()(
       const safe = next.length > 0 ? next : [':'];
       persistDelimiters(connId, safe);
       set({ delimiters: safe });
+    },
+
+    toggleDelimiter: (d) => {
+      const current = get().delimiters;
+      if (current.includes(d)) {
+        if (current.length <= 1) return;
+        get().removeDelimiter(d);
+      } else {
+        get().addDelimiter(d);
+      }
     },
 
     toggleSelectKey: (keyName, index, shiftKey, visibleKeyNames) => {

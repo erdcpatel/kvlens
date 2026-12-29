@@ -30,7 +30,12 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useUiStore } from '@/stores/ui-store';
-import { MEMORY_CEILING_KEYS, type TtlFilter, useKeysStore } from './keys-store';
+import {
+  AUTO_REFRESH_INTERVALS,
+  MEMORY_CEILING_KEYS,
+  type TtlFilter,
+  useKeysStore,
+} from './keys-store';
 
 const TYPE_PILLS = [
   { id: 'all', label: 'All' },
@@ -72,7 +77,9 @@ export function KeysToolbar({
   const viewMode = useKeysStore((s) => s.viewMode);
   const setViewMode = useKeysStore((s) => s.setViewMode);
   const autoRefresh = useKeysStore((s) => s.autoRefresh);
+  const autoRefreshIntervalSec = useKeysStore((s) => s.autoRefreshIntervalSec);
   const setAutoRefresh = useKeysStore((s) => s.setAutoRefresh);
+  const setAutoRefreshIntervalSec = useKeysStore((s) => s.setAutoRefreshIntervalSec);
   const savedViews = useKeysStore((s) => s.savedViews);
   const saveCurrentView = useKeysStore((s) => s.saveCurrentView);
   const applySavedView = useKeysStore((s) => s.applySavedView);
@@ -388,7 +395,7 @@ export function KeysToolbar({
               data-testid="auto-refresh-btn"
             >
               <RefreshCw className="size-3.5" />
-              <span>Auto Refresh (10s)</span>
+              <span>Auto Refresh ({autoRefreshIntervalSec}s)</span>
               <span
                 className={cn(
                   'ml-auto font-mono text-[10px] font-semibold',
@@ -398,6 +405,22 @@ export function KeysToolbar({
                 {autoRefresh ? 'ON' : 'OFF'}
               </span>
             </DropdownMenuItem>
+            <div className="flex items-center justify-between gap-2 px-2 py-1 text-xs">
+              <span className="text-muted-foreground">Interval</span>
+              <select
+                aria-label="Auto refresh interval"
+                value={autoRefreshIntervalSec}
+                onChange={(e) => setAutoRefreshIntervalSec(Number(e.target.value))}
+                className="h-6 rounded border border-input bg-background px-1.5 font-mono text-[11px] text-foreground"
+                data-testid="auto-refresh-interval-select"
+              >
+                {AUTO_REFRESH_INTERVALS.map((sec) => (
+                  <option key={sec} value={sec}>
+                    {sec}s
+                  </option>
+                ))}
+              </select>
+            </div>
             <DropdownMenuItem
               disabled={!hasMore || scanning || memoryLimitHit}
               onSelect={() => void loadMore()}

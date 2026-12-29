@@ -27,6 +27,7 @@ export default function KeysWorkspace() {
   const sortBy = useKeysStore((s) => s.sortBy);
   const sortDir = useKeysStore((s) => s.sortDir);
   const autoRefresh = useKeysStore((s) => s.autoRefresh);
+  const autoRefreshIntervalSec = useKeysStore((s) => s.autoRefreshIntervalSec);
   const resetAndScan = useKeysStore((s) => s.resetAndScan);
 
   const [namespacesOpen, setNamespacesOpen] = useState(false);
@@ -44,16 +45,16 @@ export default function KeysWorkspace() {
     }
   }, [activeConnectionId, resetAndScan]);
 
-  // Optional 10s auto-refresh
+  // Optional configurable auto-refresh
   useEffect(() => {
     if (!autoRefresh || !activeConnectionId) return;
     const id = window.setInterval(() => {
       if (!useKeysStore.getState().scanning) {
         void resetAndScan();
       }
-    }, 10_000);
+    }, autoRefreshIntervalSec * 1000);
     return () => window.clearInterval(id);
-  }, [autoRefresh, activeConnectionId, resetAndScan]);
+  }, [autoRefresh, autoRefreshIntervalSec, activeConnectionId, resetAndScan]);
 
   const visibleKeys = useMemo(() => {
     const matcher =

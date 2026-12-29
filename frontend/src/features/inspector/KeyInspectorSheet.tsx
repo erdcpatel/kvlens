@@ -34,6 +34,8 @@ import { StreamViewer } from './StreamViewer';
 
 export interface KeyDetailPayload {
   idle_time_seconds?: number | null;
+  slot?: number | null;
+  node?: string | null;
   name: string;
   type: string;
   ttl: number;
@@ -70,6 +72,7 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
   const [ttlInput, setTtlInput] = useState('');
   const [savingTtl, setSavingTtl] = useState(false);
   const [prettyJson, setPrettyJson] = useState(true);
+  const [editingString, setEditingString] = useState(false);
   const [stringDraft, setStringDraft] = useState('');
   const [loadedAtMs, setLoadedAtMs] = useState<number>(Date.now());
   const [savingString, setSavingString] = useState(false);
@@ -88,7 +91,9 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
       setLoadedAtMs(Date.now());
       setTtlInput(res.ttl > 0 ? String(res.ttl) : '');
       if (res.type === 'string') {
-        setStringDraft(typeof res.value === 'string' ? res.value : JSON.stringify(res.value ?? ''));
+        const rawStr = typeof res.value === 'string' ? res.value : JSON.stringify(res.value ?? '');
+        setStringDraft(rawStr);
+        setEditingString(false);
       }
     } catch (err) {
       if (!isAbortOrStaleError(err)) {
@@ -207,6 +212,7 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
     if (keyType === 'string') {
       const { formatted, isJson } = tryFormatJson(stringDraft);
       const displayVal = prettyJson && isJson ? formatted : stringDraft;
+      const showHighlightedJson = isJson && prettyJson && !editingString;
       return (
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
@@ -217,14 +223,28 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
                   variant={prettyJson ? 'secondary' : 'outline'}
                   size="sm"
                   className="h-6 px-2 text-[11px]"
-                  onClick={() => setPrettyJson((v) => !v)}
+                  onClick={() => {
+                    setPrettyJson((v) => !v);
+                    setEditingString(false);
+                  }}
                 >
                   {prettyJson ? 'Pretty JSON' : 'Raw'}
                 </Button>
               ) : null}
+              {isJson && !isReadOnly ? (
+                <Button
+                  type="button"
+                  variant={editingString ? 'secondary' : 'outline'}
+                  size="sm"
+                  className="h-6 px-2 text-[11px]"
+                  onClick={() => setEditingString((v) => !v)}
+                >
+                  {editingString ? 'Preview' : 'Edit'}
+                </Button>
+              ) : null}
               <CopyButton value={displayVal} label="Copy Value" />
             </div>
-            {!isReadOnly ? (
+            {!isReadOnly && (!isJson || editingString) ? (
               <Button
                 type="button"
                 size="sm"
@@ -241,17 +261,21 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
               </Button>
             ) : null}
           </div>
-          <textarea
-            value={displayVal}
-            readOnly={isReadOnly}
-            onChange={(e) => {
-              setPrettyJson(false);
-              setStringDraft(e.target.value);
-            }}
-            rows={16}
-            className="w-full rounded-md border border-input bg-background/80 p-3 font-mono text-xs leading-relaxed text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            data-testid="inspector-string-editor"
-          />
+          {showHighlightedJson ? (
+            <JsonViewer value={formatted} />
+          ) : (
+            <textarea
+              value={displayVal}
+              readOnly={isReadOnly}
+              onChange={(e) => {
+                setPrettyJson(false);
+                setStringDraft(e.target.value);
+              }}
+              rows={16}
+              className="w-full rounded-md border border-input bg-background/80 p-3 font-mono text-xs leading-relaxed text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              data-testid="inspector-string-editor"
+            />
+          )}
         </div>
       );
     }
@@ -400,6 +424,22 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
                     {detail.encoding}
                   </span>
                 ) : null}
+                {detail.slot !== null && detail.slot !== undefined ? (
+                  <span
+                    className="rounded border border-purple-500/30 bg-purple-500/10 px-1.5 py-0 font-mono text-[10px] font-medium text-purple-700 dark:text-purple-300"
+                    title={`Cluster hash slot ${detail.slot} of 16384`}
+                  >
+                    #{detail.slot}
+                  </span>
+                ) : null}
+                {detail.node ? (
+                  <span
+                    className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0 font-mono text-[10px] text-sky-700 dark:text-sky-300"
+                    title="Owning cluster node"
+                  >
+                    {detail.node}
+                  </span>
+                ) : null}
               </>
             ) : (
               <span className="text-xs">Loading metadata…</span>
@@ -451,6 +491,22 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
                 {detail.encoding ? (
                   <span className="rounded border border-border bg-muted/60 px-1.5 py-0 font-mono text-[10px] text-muted-foreground">
                     {detail.encoding}
+                  </span>
+                ) : null}
+                {detail.slot !== null && detail.slot !== undefined ? (
+                  <span
+                    className="rounded border border-purple-500/30 bg-purple-500/10 px-1.5 py-0 font-mono text-[10px] font-medium text-purple-700 dark:text-purple-300"
+                    title={`Cluster hash slot ${detail.slot} of 16384`}
+                  >
+                    #{detail.slot}
+                  </span>
+                ) : null}
+                {detail.node ? (
+                  <span
+                    className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0 font-mono text-[10px] text-sky-700 dark:text-sky-300"
+                    title="Owning cluster node"
+                  >
+                    {detail.node}
                   </span>
                 ) : null}
               </>

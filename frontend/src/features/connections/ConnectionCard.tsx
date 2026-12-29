@@ -58,11 +58,6 @@ export function ConnectionCard({
             <span className="truncate text-xs font-medium text-foreground">{connection.name}</span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            {isSelected ? (
-              <span className="rounded bg-primary/20 px-1 py-0 text-[9px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
-                Active
-              </span>
-            ) : null}
             <EnvBadge env={connection.env} />
           </div>
         </div>

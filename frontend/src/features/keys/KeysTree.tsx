@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { formatNumber, formatTtl } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useUiStore } from '@/stores/ui-store';
-import { type KeyItem, useKeysStore } from './keys-store';
+import { type KeyItem, STANDARD_DELIMITERS, useKeysStore } from './keys-store';
 import { buildKeyTree, flattenKeyTree } from './tree-utils';
 
 export interface KeysTreeProps {
@@ -21,6 +21,7 @@ export function KeysTree({ visibleKeys }: KeysTreeProps) {
   const delimiters = useKeysStore((s) => s.delimiters);
   const addDelimiter = useKeysStore((s) => s.addDelimiter);
   const removeDelimiter = useKeysStore((s) => s.removeDelimiter);
+  const toggleDelimiter = useKeysStore((s) => s.toggleDelimiter);
   const selectedKey = useUiStore((s) => s.activeDetailKey);
   const setSelectedKey = useUiStore((s) => s.setActiveDetailKey);
 
@@ -62,22 +63,43 @@ export function KeysTree({ visibleKeys }: KeysTreeProps) {
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* Multi-delimiter chips bar */}
       <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-surface/40 px-3 py-1.5 text-xs">
-        <span className="text-[11px] font-medium text-muted-foreground">Delimiters:</span>
-        {delimiters.map((d) => (
-          <Badge key={d} variant="default" className="gap-1 font-mono text-[11px]">
-            <span>{d}</span>
-            {delimiters.length > 1 ? (
-              <button
-                type="button"
-                aria-label={`Remove delimiter ${d}`}
-                onClick={() => removeDelimiter(d)}
-                className="hover:text-foreground cursor-pointer"
-              >
-                <X className="size-2.5" />
-              </button>
-            ) : null}
-          </Badge>
-        ))}
+        <span className="text-[11px] font-medium text-muted-foreground">Split by:</span>
+        {STANDARD_DELIMITERS.map((d) => {
+          const active = delimiters.includes(d);
+          return (
+            <button
+              key={d}
+              type="button"
+              onClick={() => toggleDelimiter(d)}
+              className={cn(
+                'inline-flex h-5 min-w-5 items-center justify-center rounded border px-1.5 font-mono text-[11px] font-medium transition-colors cursor-pointer',
+                active
+                  ? 'border-primary/40 bg-primary/15 text-primary'
+                  : 'border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground',
+              )}
+              title={active ? `Disable delimiter "${d}"` : `Enable delimiter "${d}"`}
+            >
+              {d}
+            </button>
+          );
+        })}
+        {delimiters
+          .filter((d) => !(STANDARD_DELIMITERS as readonly string[]).includes(d))
+          .map((d) => (
+            <Badge key={d} variant="default" className="gap-1 font-mono text-[11px]">
+              <span>{d}</span>
+              {delimiters.length > 1 ? (
+                <button
+                  type="button"
+                  aria-label={`Remove delimiter ${d}`}
+                  onClick={() => removeDelimiter(d)}
+                  className="hover:text-foreground cursor-pointer"
+                >
+                  <X className="size-2.5" />
+                </button>
+              ) : null}
+            </Badge>
+          ))}
 
         <div className="ml-1 flex items-center gap-1">
           <Input
@@ -175,9 +197,9 @@ export function KeysTree({ visibleKeys }: KeysTreeProps) {
                         <ChevronRight className="size-3.5 text-muted-foreground" />
                       )}
                       {row.expanded ? (
-                        <FolderOpen className="size-3.5 text-amber-400" />
+                        <FolderOpen className="size-3.5 text-primary/75" />
                       ) : (
-                        <Folder className="size-3.5 text-amber-400" />
+                        <Folder className="size-3.5 text-muted-foreground" />
                       )}
                       <span className="truncate font-mono font-medium text-foreground">
                         {row.label}
@@ -193,18 +215,29 @@ export function KeysTree({ visibleKeys }: KeysTreeProps) {
                       onClick={() => {
                         if (row.keyItem) setSelectedKey(row.keyItem.name);
                       }}
+                      title={row.keyItem.name}
                       className={cn(
                         'flex h-8 w-full items-center gap-2 rounded px-2 text-left text-xs transition-colors cursor-pointer',
                         selectedKey === row.keyItem.name
-                          ? 'bg-primary/15 text-primary'
+                          ? 'bg-primary/12 text-foreground shadow-[inset_2px_0_0_var(--primary)]'
                           : 'hover:bg-accent/40',
                       )}
                     >
-                      <KeyRound className="size-3 shrink-0 text-sky-400" />
-                      <span className="truncate font-mono">{row.keyItem.name}</span>
+                      <KeyRound className="size-3 shrink-0 text-muted-foreground/70" />
+                      <span className="truncate font-mono">{row.label}</span>
                       <TypeBadge type={row.keyItem.type} className="ml-auto" />
-                      <span className="w-16 text-right font-mono text-[10px] text-muted-foreground">
-                        {formatTtl(row.keyItem.ttl)}
+                      <span
+                        className={cn(
+                          'w-16 text-right font-mono text-[10px] tabular-nums',
+                          row.keyItem.ttl === -1
+                            ? 'text-muted-foreground/70'
+                            : row.keyItem.ttl === -2 ||
+                                (row.keyItem.ttl > 0 && row.keyItem.ttl < 60)
+                              ? 'font-semibold text-destructive'
+                              : 'font-medium text-amber-700 dark:text-amber-400',
+                        )}
+                      >
+                        {row.keyItem.ttl === -1 ? '∞' : formatTtl(row.keyItem.ttl)}
                       </span>
                     </button>
                   ) : row.kind === 'more' && row.folderId ? (

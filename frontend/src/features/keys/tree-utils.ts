@@ -158,11 +158,15 @@ export function flattenKeyTree(
 
     for (let i = 0; i < visibleCount; i += 1) {
       const item = node.keys[i];
+      const leafLabel =
+        node.id !== '__root__' && item.name.startsWith(node.id)
+          ? item.name.slice(node.id.length) || '(empty)'
+          : item.name;
       rows.push({
         kind: 'key',
         id: `key:${item.name}`,
         depth: keyDepth,
-        label: item.name,
+        label: leafLabel,
         keyItem: item,
       });
     }

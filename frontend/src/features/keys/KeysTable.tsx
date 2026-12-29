@@ -142,7 +142,7 @@ export function KeysTable({ visibleKeys }: KeysTableProps) {
                     aria-label="Select all visible keys"
                     checked={allVisibleSelected}
                     onChange={() => selectAllVisible(visibleKeyNames)}
-                    className="size-3.5 rounded border-border accent-primary cursor-pointer"
+                    className="size-3.5 appearance-none rounded-[3px] border border-border bg-transparent checked:border-primary checked:bg-primary checked:bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20fill%3D%22none%22%20stroke%3D%22white%22%20stroke-width%3D%222.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3.5%208.5L6.5%2011.5L12.5%204.5%22%2F%3E%3C%2Fsvg%3E')] checked:bg-center checked:bg-no-repeat focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                     data-testid="select-all-keys-checkbox"
                   />
                 </th>
@@ -198,9 +198,9 @@ export function KeysTable({ visibleKeys }: KeysTableProps) {
                     className={cn(
                       'group border-b border-border/50 transition-colors cursor-pointer',
                       isInspected
-                        ? 'bg-primary/15'
+                        ? 'bg-primary/12 shadow-[inset_2px_0_0_var(--primary)]'
                         : isChecked
-                          ? 'bg-primary/10'
+                          ? 'bg-primary/8'
                           : 'odd:bg-card/20 hover:bg-accent/50',
                     )}
                     data-testid={`key-row-${vRow.index}`}
@@ -215,7 +215,7 @@ export function KeysTable({ visibleKeys }: KeysTableProps) {
                           toggleSelectKey(item.name, vRow.index, e.shiftKey, visibleKeyNames);
                         }}
                         onChange={() => {}}
-                        className="size-3.5 rounded border-border accent-primary cursor-pointer"
+                        className="size-3.5 appearance-none rounded-[3px] border border-border bg-transparent checked:border-primary checked:bg-primary checked:bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20fill%3D%22none%22%20stroke%3D%22white%22%20stroke-width%3D%222.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3.5%208.5L6.5%2011.5L12.5%204.5%22%2F%3E%3C%2Fsvg%3E')] checked:bg-center checked:bg-no-repeat focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                       />
                     </td>
                     <td className="max-w-0 px-3">
@@ -245,7 +245,7 @@ export function KeysTable({ visibleKeys }: KeysTableProps) {
                       onClick={(e) => e.stopPropagation()}
                       onKeyDown={(e) => e.stopPropagation()}
                     >
-                      <div className="inline-flex items-center gap-0.5">
+                      <div className="inline-flex items-center gap-0.5 opacity-45 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                         <CopyButton value={item.name} label="" className="size-6 px-0" />
                         <Button
                           type="button"

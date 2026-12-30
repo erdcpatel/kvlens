@@ -55,7 +55,9 @@ export function ConnectionCard({
             ) : (
               <Server className="size-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
             )}
-            <span className="truncate text-xs font-medium text-foreground">{connection.name}</span>
+            <span className="truncate text-[13px] font-semibold text-foreground">
+              {connection.name}
+            </span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <EnvBadge env={connection.env} />
@@ -63,11 +65,21 @@ export function ConnectionCard({
         </div>
 
         <div className="flex items-center justify-between gap-2 pl-5">
-          <span className="truncate font-mono text-[11px] text-muted-foreground">
+          <span className="truncate font-mono text-xs text-muted-foreground">
             {connection.host}:{connection.port}
             {!isCluster && connection.db ? ` / DB${connection.db}` : ''}
           </span>
-          {connection.read_only ? <ReadOnlyLock label="RO" className="px-1 text-[9px]" /> : null}
+          <div className="flex shrink-0 items-center gap-1">
+            {connection.read_only ? <ReadOnlyLock label="RO" className="px-1 text-[9px]" /> : null}
+            {connection.source === 'config' ? (
+              <span
+                className="rounded border border-border bg-muted/60 px-1 py-0 font-mono text-[9px] font-semibold uppercase text-muted-foreground"
+                title="Loaded from YAML/JSON config file"
+              >
+                CFG
+              </span>
+            ) : null}
+          </div>
         </div>
       </button>
 

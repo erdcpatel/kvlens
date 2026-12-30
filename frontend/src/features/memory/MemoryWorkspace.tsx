@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Database,
   Eye,
+  Filter,
   Flame,
   HardDrive,
   Loader2,
@@ -27,6 +28,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useKeysStore } from '@/features/keys/keys-store';
 import { ApiError, apiClient, isAbortOrStaleError } from '@/lib/api-client';
 import type { components } from '@/lib/api-types';
 import { abortByTag } from '@/lib/connection-lifecycle';
@@ -38,6 +40,10 @@ type MemoryOverviewResponse = components['schemas']['MemoryOverviewResponse'];
 type MemoryAnalysisResponse = components['schemas']['MemoryAnalysisResponse'];
 
 export default function MemoryWorkspace() {
+  const setActiveTab = useUiStore((s) => s.setActiveTab);
+  const setSearchQuery = useKeysStore((s) => s.setSearchQuery);
+  const setSearchScope = useKeysStore((s) => s.setSearchScope);
+  const setTtlFilter = useKeysStore((s) => s.setTtlFilter);
   const activeConnectionId = useConnectionStore((s) => s.activeConnectionId);
   const connections = useConnectionStore((s) => s.connections);
   const setActiveDetailKey = useUiStore((s) => s.setActiveDetailKey);
@@ -397,6 +403,85 @@ export default function MemoryWorkspace() {
                   <div className="text-[10px] text-muted-foreground">
                     {analysis.ttl_forecast.reclaim_7d_percent.toFixed(1)}% of profiled memory
                   </div>
+                </div>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {/* Restored: Persistent Keys Leak Audit */}
+          {analysis.ttl_forecast && analysis.ttl_forecast.top_leak_namespaces.length > 0 ? (
+            <Card data-testid="persistent-leak-audit-card">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className="flex items-center gap-2 text-red-700 dark:text-red-300">
+                    <AlertTriangle className="size-4" />
+                    <span>Persistent Keys Leak Audit (Missing Expiration TTL)</span>
+                  </span>
+                  <Badge variant="outline" className="font-mono text-xs">
+                    {analysis.ttl_forecast.top_leak_namespaces.length} leak sources
+                  </Badge>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-y border-border bg-muted/40 text-[11px] uppercase text-muted-foreground">
+                      <tr>
+                        <th className="px-3 py-2">Offending Namespace / Pattern</th>
+                        <th className="w-28 px-3 py-2 text-right">Key Count</th>
+                        <th className="w-36 px-3 py-2 text-right">Unreclaimed RAM</th>
+                        <th className="w-36 px-3 py-2">% of Leaks</th>
+                        <th className="w-32 px-3 py-2 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/50 font-mono">
+                      {analysis.ttl_forecast.top_leak_namespaces.map((leak) => (
+                        <tr key={leak.namespace} className="hover:bg-muted/30">
+                          <td className="px-3 py-2">
+                            <code className="rounded bg-sky-500/10 px-1.5 py-0.5 font-semibold text-sky-700 dark:text-sky-300">
+                              {leak.namespace}
+                            </code>
+                          </td>
+                          <td className="px-3 py-2 text-right font-semibold text-foreground">
+                            {formatNumber(leak.key_count)}
+                          </td>
+                          <td className="px-3 py-2 text-right font-bold text-red-700 dark:text-red-400">
+                            {leak.total_memory_human}
+                          </td>
+                          <td className="px-3 py-2">
+                            <div className="flex items-center gap-2">
+                              <span className="w-12 text-muted-foreground">
+                                {leak.percentage_of_leaks}%
+                              </span>
+                              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                                <div
+                                  className="h-full rounded-full bg-rose-500"
+                                  style={{ width: `${Math.min(100, leak.percentage_of_leaks)}%` }}
+                                />
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-3 py-2 text-right">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-7 gap-1 px-2 text-xs"
+                              onClick={() => {
+                                setSearchScope('local');
+                                setTtlFilter('persistent');
+                                setSearchQuery(leak.namespace);
+                                setActiveTab('keys');
+                              }}
+                            >
+                              <Filter className="size-3" />
+                              <span>Filter in Keys</span>
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </CardContent>
             </Card>

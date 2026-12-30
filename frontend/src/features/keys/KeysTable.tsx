@@ -31,6 +31,8 @@ export function KeysTable({ visibleKeys }: KeysTableProps) {
   const scanning = useKeysStore((s) => s.scanning);
   const cursor = useKeysStore((s) => s.cursor);
   const memoryLimitHit = useKeysStore((s) => s.memoryLimitHit);
+  const memoryCeiling = useKeysStore((s) => s.memoryCeiling);
+  const raiseMemoryCeiling = useKeysStore((s) => s.raiseMemoryCeiling);
   const selectedKeys = useKeysStore((s) => s.selectedKeys);
   const sortBy = useKeysStore((s) => s.sortBy);
   const sortDir = useKeysStore((s) => s.sortDir);
@@ -53,7 +55,7 @@ export function KeysTable({ visibleKeys }: KeysTableProps) {
   const rowVirtualizer = useVirtualizer({
     count: visibleKeys.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => 44,
+    estimateSize: () => 46,
     overscan: 15,
   });
 
@@ -109,14 +111,25 @@ export function KeysTable({ visibleKeys }: KeysTableProps) {
       {/* 100K Memory Safety Ceiling Banner */}
       {memoryLimitHit ? (
         <div
-          className="flex items-center gap-2 border-b border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-300"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-300"
           data-testid="memory-limit-banner"
         >
-          <AlertTriangle className="size-4 shrink-0" />
-          <span>
-            Browser memory safety ceiling reached ({formatNumber(MEMORY_CEILING_KEYS)} keys). Refine
-            your pattern or use Remote SCAN to inspect other prefixes.
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="size-4 shrink-0" />
+            <span>
+              Browser memory safety ceiling reached ({formatNumber(memoryCeiling)} keys). Refine
+              your pattern or use Remote SCAN.
+            </span>
           </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-6 border-amber-500/40 px-2 text-xs text-amber-800 hover:bg-amber-500/20 dark:text-amber-200"
+            onClick={() => raiseMemoryCeiling(MEMORY_CEILING_KEYS)}
+          >
+            Raise Ceiling (+{formatNumber(MEMORY_CEILING_KEYS)})
+          </Button>
         </div>
       ) : null}
 
@@ -193,7 +206,7 @@ export function KeysTable({ visibleKeys }: KeysTableProps) {
                 return (
                   <tr
                     key={item.name}
-                    style={{ height: '44px' }}
+                    style={{ height: '46px' }}
                     onClick={() => setSelectedKey(item.name)}
                     className={cn(
                       'group border-b border-border/50 transition-colors cursor-pointer',
@@ -220,7 +233,7 @@ export function KeysTable({ visibleKeys }: KeysTableProps) {
                     </td>
                     <td className="max-w-0 px-3">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate font-mono text-xs text-foreground">
+                        <span className="truncate font-mono text-[13px] text-foreground">
                           {item.name}
                         </span>
                       </div>
@@ -230,7 +243,7 @@ export function KeysTable({ visibleKeys }: KeysTableProps) {
                     </td>
                     <td
                       className={cn(
-                        'w-28 px-3 font-mono text-[11px] tabular-nums',
+                        'w-28 px-3 font-mono text-xs tabular-nums',
                         item.ttl === -1
                           ? 'text-muted-foreground/70'
                           : item.ttl === -2 || (item.ttl > 0 && item.ttl < 60)

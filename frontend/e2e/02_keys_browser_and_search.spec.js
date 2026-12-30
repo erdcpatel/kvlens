@@ -88,8 +88,7 @@ test.describe('Phase 2: Keys Browser (Virtual Table, Zero-Network Local Search, 
     await page.getByTestId('view-mode-table').click();
     await expect(page.getByTestId('keys-table-scroll')).toBeVisible();
 
-    // Open Namespace & Hygiene Studio (Web Worker) via More menu
-    await page.getByTestId('keys-more-menu').click();
+    // Open Namespace & Hygiene Studio (Web Worker)
     await page.getByTestId('open-namespaces-btn').click();
     await expect(page.getByTestId('namespace-hygiene-dialog')).toBeVisible();
     await expect(page.getByTestId('namespace-hygiene-dialog')).toContainText('e2e');

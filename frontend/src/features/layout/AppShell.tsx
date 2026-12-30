@@ -6,8 +6,8 @@ import { KeyInspectorSheet } from '@/features/inspector/KeyInspectorSheet';
 import { useConnectionStore } from '@/stores/connection-store';
 import { useUiStore, type WorkspaceTab } from '@/stores/ui-store';
 import { CommandPalette } from './CommandPalette';
+import { Footer } from './Footer';
 import { Sidebar } from './Sidebar';
-import { StatusBar } from './StatusBar';
 import { TopNavbar } from './TopNavbar';
 
 const KeysWorkspace = lazy(() => import('@/features/keys/KeysWorkspace'));
@@ -124,7 +124,7 @@ export function AppShell() {
             {activeTab === 'topology' ? <TopologyWorkspace /> : null}
           </Suspense>
         </main>
-        <StatusBar />
+        <Footer />
       </div>
       <CommandPalette />
       <ConnectionFormDialog />

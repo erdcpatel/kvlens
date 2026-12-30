@@ -317,6 +317,45 @@ async def test_connection_endpoint(payload: ConnectionTestRequest):
     )
 
 
+@router.post("/{conn_id}/discover-cluster", response_model=ClusterDiscoveryResponse)
+async def discover_saved_cluster_endpoint(
+    conn_id: str, payload: Optional[SavedConnectionTestRequest] = None
+):
+    """
+    Discover cluster nodes for an existing saved connection using its stored
+    encrypted credentials (or optional overrides from the edit form).
+    """
+    conn = get_connection(conn_id, include_password=True)
+    if not conn:
+        raise HTTPException(status_code=404, detail="Connection not found")
+
+    host = conn["host"]
+    port = conn["port"]
+    username = conn["username"]
+    password = conn.get("password")
+    use_tls = conn["use_tls"]
+
+    if payload:
+        if payload.host is not None:
+            host = payload.host
+        if payload.port is not None:
+            port = payload.port
+        if payload.username is not None:
+            username = payload.username
+        if payload.password is not None:
+            password = payload.password
+        if payload.use_tls is not None:
+            use_tls = payload.use_tls
+
+    return await redis_manager.discover_cluster_nodes(
+        host=host,
+        port=port,
+        username=username,
+        password=password,
+        use_tls=use_tls,
+    )
+
+
 @router.post("/discover-cluster", response_model=ClusterDiscoveryResponse)
 async def discover_cluster_endpoint(payload: ClusterDiscoveryRequest):
     """

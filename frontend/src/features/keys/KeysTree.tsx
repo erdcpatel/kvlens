@@ -1,5 +1,14 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ChevronDown, ChevronRight, Folder, FolderOpen, KeyRound, Plus, X } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  Filter,
+  Folder,
+  FolderOpen,
+  KeyRound,
+  Plus,
+  X,
+} from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { TypeBadge } from '@/components/shared/TypeBadge';
@@ -24,6 +33,8 @@ export function KeysTree({ visibleKeys }: KeysTreeProps) {
   const toggleDelimiter = useKeysStore((s) => s.toggleDelimiter);
   const selectedKey = useUiStore((s) => s.activeDetailKey);
   const setSelectedKey = useUiStore((s) => s.setActiveDetailKey);
+  const setSearchScope = useKeysStore((s) => s.setSearchScope);
+  const setSearchQuery = useKeysStore((s) => s.setSearchQuery);
 
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(() => new Set());
   const [folderPages, setFolderPages] = useState<Map<string, number>>(() => new Map());
@@ -38,7 +49,7 @@ export function KeysTree({ visibleKeys }: KeysTreeProps) {
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => 36,
+    estimateSize: () => 38,
     overscan: 15,
   });
 
@@ -183,32 +194,50 @@ export function KeysTree({ visibleKeys }: KeysTreeProps) {
                   className="flex items-center pr-3"
                 >
                   {row.kind === 'folder' && row.folderId ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (row.folderId) toggleFolder(row.folderId);
-                      }}
-                      className="flex h-8 w-full items-center gap-1.5 rounded px-2 text-left text-xs hover:bg-accent/50 cursor-pointer"
-                      data-testid={`tree-folder-${row.folderId}`}
-                    >
-                      {row.expanded ? (
-                        <ChevronDown className="size-3.5 text-muted-foreground" />
-                      ) : (
-                        <ChevronRight className="size-3.5 text-muted-foreground" />
-                      )}
-                      {row.expanded ? (
-                        <FolderOpen className="size-3.5 text-primary/75" />
-                      ) : (
-                        <Folder className="size-3.5 text-muted-foreground" />
-                      )}
-                      <span className="truncate font-mono font-medium text-foreground">
-                        {row.label}
-                        <span className="text-muted-foreground">{row.delimiter}</span>
-                      </span>
-                      <Badge variant="outline" className="ml-auto font-mono text-[10px]">
+                    <div className="group flex h-8.5 w-full items-center gap-1 rounded px-2 text-left text-[13px] hover:bg-accent/50">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (row.folderId) toggleFolder(row.folderId);
+                        }}
+                        className="flex min-w-0 flex-1 items-center gap-1.5 text-left cursor-pointer"
+                        data-testid={`tree-folder-${row.folderId}`}
+                      >
+                        {row.expanded ? (
+                          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+                        ) : (
+                          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+                        )}
+                        {row.expanded ? (
+                          <FolderOpen className="size-3.5 shrink-0 text-primary/75" />
+                        ) : (
+                          <Folder className="size-3.5 shrink-0 text-muted-foreground" />
+                        )}
+                        <span className="truncate font-mono font-medium text-foreground">
+                          {row.label}
+                          <span className="text-muted-foreground">{row.delimiter}</span>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (row.folderId) {
+                            setSearchScope('local');
+                            setSearchQuery(`${row.folderId}*`);
+                          }
+                        }}
+                        title={`Filter keys matching ${row.folderId}*`}
+                        className="inline-flex h-6 shrink-0 items-center gap-1 rounded border border-border bg-background/70 px-1.5 text-[11px] font-medium text-muted-foreground opacity-0 transition-opacity hover:border-primary/40 hover:text-primary group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer"
+                        data-testid={`tree-filter-${row.folderId}`}
+                      >
+                        <Filter className="size-3" />
+                        <span>Filter</span>
+                      </button>
+                      <Badge variant="outline" className="shrink-0 font-mono text-[11px]">
                         {formatNumber(row.totalKeys)}
                       </Badge>
-                    </button>
+                    </div>
                   ) : row.kind === 'key' && row.keyItem ? (
                     <button
                       type="button"
@@ -217,7 +246,7 @@ export function KeysTree({ visibleKeys }: KeysTreeProps) {
                       }}
                       title={row.keyItem.name}
                       className={cn(
-                        'flex h-8 w-full items-center gap-2 rounded px-2 text-left text-xs transition-colors cursor-pointer',
+                        'flex h-8.5 w-full items-center gap-2 rounded px-2 text-left text-[13px] transition-colors cursor-pointer',
                         selectedKey === row.keyItem.name
                           ? 'bg-primary/12 text-foreground shadow-[inset_2px_0_0_var(--primary)]'
                           : 'hover:bg-accent/40',
@@ -228,7 +257,7 @@ export function KeysTree({ visibleKeys }: KeysTreeProps) {
                       <TypeBadge type={row.keyItem.type} className="ml-auto" />
                       <span
                         className={cn(
-                          'w-16 text-right font-mono text-[10px] tabular-nums',
+                          'w-16 text-right font-mono text-xs tabular-nums',
                           row.keyItem.ttl === -1
                             ? 'text-muted-foreground/70'
                             : row.keyItem.ttl === -2 ||

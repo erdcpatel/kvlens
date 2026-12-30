@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CheckCircle2, Loader2, Network, PlugZap, XCircle } from 'lucide-react';
+import { CheckCircle2, Loader2, Network, PlugZap, Plus, X, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -52,6 +52,33 @@ const connectionSchema = z.object({
 
 type ConnectionFormValues = z.infer<typeof connectionSchema>;
 
+function parseSeedNodesList(raw: string | undefined): string[] {
+  if (!raw?.trim()) return [];
+  const trimmed = raw.trim();
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return parsed
+          .map((item) => {
+            if (typeof item === 'string') return item.trim();
+            if (item && typeof item === 'object' && 'host' in item && 'port' in item) {
+              return `${String((item as { host: unknown }).host)}:${String((item as { port: unknown }).port)}`;
+            }
+            return '';
+          })
+          .filter(Boolean);
+      }
+    } catch {
+      // Fall through to comma-separated parse
+    }
+  }
+  return trimmed
+    .split(/[\s,;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 export function ConnectionFormDialog() {
   const dialog = useUiStore((s) => s.connectionDialog);
   const closeDialog = useUiStore((s) => s.closeConnectionDialog);
@@ -65,6 +92,7 @@ export function ConnectionFormDialog() {
   const [testResult, setTestResult] = useState<ConnectionTestResponse | null>(null);
   const [discovering, setDiscovering] = useState(false);
   const [discoveryResult, setDiscoveryResult] = useState<ClusterDiscoveryResponse | null>(null);
+  const [newSeedNode, setNewSeedNode] = useState('');
   const [saving, setSaving] = useState(false);
 
   const form = useForm<ConnectionFormValues>({
@@ -127,6 +155,21 @@ export function ConnectionFormDialog() {
 
   const connType = form.watch('conn_type');
   const envVal = form.watch('env');
+  const clusterNodesRaw = form.watch('cluster_nodes');
+  const seedNodeChips = parseSeedNodesList(clusterNodesRaw);
+
+  const addSeedNodeChip = () => {
+    const cleaned = newSeedNode.trim();
+    if (!cleaned) return;
+    if (!seedNodeChips.includes(cleaned)) {
+      form.setValue('cluster_nodes', [...seedNodeChips, cleaned].join(','));
+    }
+    setNewSeedNode('');
+  };
+
+  const removeSeedNodeChip = (nodeToRemove: string) => {
+    form.setValue('cluster_nodes', seedNodeChips.filter((n) => n !== nodeToRemove).join(','));
+  };
 
   const handleTest = async () => {
     const vals = form.getValues();
@@ -168,13 +211,16 @@ export function ConnectionFormDialog() {
     setDiscovering(true);
     setDiscoveryResult(null);
     try {
+      const endpoint = editConn
+        ? `/api/connections/${editConn.id}/discover-cluster`
+        : '/api/connections/discover-cluster';
       const res = await apiClient.post<ClusterDiscoveryResponse>(
-        '/api/connections/discover-cluster',
+        endpoint,
         {
           host: vals.host,
           port: Number(vals.port),
-          username: vals.username || undefined,
-          password: vals.password || undefined,
+          username: editConn ? (vals.username ?? '') : vals.username || undefined,
+          password: vals.password ? vals.password : undefined,
           use_tls: vals.use_tls,
         },
         { connId: null, dropIfStale: false },
@@ -377,13 +423,61 @@ export function ConnectionFormDialog() {
           </div>
 
           {connType === 'cluster' ? (
-            <div className="space-y-1.5">
-              <Label htmlFor="conn-cluster-nodes">Cluster Seed Nodes (comma-separated)</Label>
-              <Input
-                id="conn-cluster-nodes"
-                placeholder="127.0.0.1:7000,127.0.0.1:7001,127.0.0.1:7002"
-                {...form.register('cluster_nodes')}
-              />
+            <div className="space-y-2 rounded-md border border-border bg-muted/20 p-2.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="conn-seed-add" className="text-xs font-medium">
+                  Cluster Seed Nodes ({seedNodeChips.length})
+                </Label>
+              </div>
+              {seedNodeChips.length > 0 ? (
+                <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+                  {seedNodeChips.map((node) => (
+                    <span
+                      key={node}
+                      className="inline-flex items-center gap-1 rounded border border-border bg-background px-2 py-0.5 font-mono text-xs text-foreground"
+                    >
+                      <span>{node}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove seed node ${node}`}
+                        onClick={() => removeSeedNodeChip(node)}
+                        className="rounded p-0.5 text-muted-foreground hover:text-destructive cursor-pointer"
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  No seed nodes configured yet. Click Discover Cluster Nodes or add manually.
+                </p>
+              )}
+              <div className="flex gap-1.5">
+                <Input
+                  id="conn-seed-add"
+                  value={newSeedNode}
+                  onChange={(e) => setNewSeedNode(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addSeedNodeChip();
+                    }
+                  }}
+                  placeholder="Add host:port (e.g. 127.0.0.1:7001)"
+                  className="h-8 font-mono text-xs"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 shrink-0 gap-1 px-2.5 text-xs"
+                  onClick={addSeedNodeChip}
+                >
+                  <Plus className="size-3.5" />
+                  Add
+                </Button>
+              </div>
             </div>
           ) : null}
 
@@ -399,7 +493,7 @@ export function ConnectionFormDialog() {
           ) : null}
 
           {discoveryResult?.success ? (
-            <div className="rounded-md border border-purple-500/30 bg-purple-500/10 p-2.5 text-xs">
+            <div className="space-y-2 rounded-md border border-purple-500/30 bg-purple-500/10 p-2.5 text-xs">
               <div className="flex items-center justify-between">
                 <span className="font-medium text-purple-700 dark:text-purple-200">
                   Cluster State: {discoveryResult.cluster_state} ({discoveryResult.masters_count}{' '}
@@ -407,6 +501,26 @@ export function ConnectionFormDialog() {
                 </span>
                 <Badge variant="purple">{discoveryResult.slots_assigned} slots</Badge>
               </div>
+              {discoveryResult.nodes && discoveryResult.nodes.length > 0 ? (
+                <div className="grid max-h-32 grid-cols-1 gap-1 overflow-y-auto pt-1 sm:grid-cols-2">
+                  {discoveryResult.nodes.map((n) => (
+                    <div
+                      key={`${n.host}:${n.port}`}
+                      className="flex items-center justify-between gap-2 rounded border border-border/60 bg-background/80 px-2 py-1 font-mono text-[11px]"
+                    >
+                      <span className="truncate text-foreground">
+                        {n.host}:{n.port}
+                      </span>
+                      <Badge
+                        variant={n.role === 'master' ? 'default' : 'outline'}
+                        className="shrink-0 text-[9px] uppercase"
+                      >
+                        {n.role}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
           ) : null}
 

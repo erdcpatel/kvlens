@@ -30,6 +30,7 @@ export interface SavedView {
 }
 
 export const MEMORY_CEILING_KEYS = 100_000;
+export const AUTO_TREE_THRESHOLD = 50;
 export const DEFAULT_DELIMITERS = [':', '/', '.'];
 export const STANDARD_DELIMITERS = [':', '/', '.', '-', '_'];
 export const AUTO_REFRESH_INTERVALS = [5, 10, 30, 60] as const;
@@ -95,6 +96,7 @@ interface KeysState {
   scanning: boolean;
   initialLoading: boolean;
   memoryLimitHit: boolean;
+  memoryCeiling: number;
   pattern: string;
   searchQuery: string;
   searchScope: SearchScope;
@@ -102,6 +104,7 @@ interface KeysState {
   ttlFilter: TtlFilter;
   batchSize: number;
   viewMode: ViewMode;
+  viewModePinned: boolean;
   autoRefresh: boolean;
   autoRefreshIntervalSec: number;
   delimiters: string[];
@@ -126,6 +129,7 @@ interface KeysState {
   setViewMode: (mode: ViewMode) => void;
   setAutoRefresh: (enabled: boolean) => void;
   setAutoRefreshIntervalSec: (seconds: number) => void;
+  raiseMemoryCeiling: (step?: number) => void;
   toggleSort: (field: SortField) => void;
 
   addDelimiter: (d: string) => void;
@@ -161,6 +165,7 @@ const INITIAL_STATE = {
   scanning: false,
   initialLoading: false,
   memoryLimitHit: false,
+  memoryCeiling: MEMORY_CEILING_KEYS,
   pattern: '*',
   searchQuery: '',
   searchScope: 'local' as SearchScope,
@@ -168,6 +173,7 @@ const INITIAL_STATE = {
   ttlFilter: 'all' as TtlFilter,
   batchSize: 100,
   viewMode: 'table' as ViewMode,
+  viewModePinned: false,
   autoRefresh: false,
   autoRefreshIntervalSec: 10,
   delimiters: [...DEFAULT_DELIMITERS],
@@ -195,6 +201,7 @@ export const useKeysStore = create<KeysState>()(
         memoryLimitHit: false,
         pattern: '*',
         searchQuery: '',
+        viewModePinned: false,
         selectedKeys: new Set(),
         lastSelectedIndex: null,
         delimiters: loadDelimiters(connId),
@@ -229,7 +236,7 @@ export const useKeysStore = create<KeysState>()(
       }
 
       const state = get();
-      if (state.keys.length >= MEMORY_CEILING_KEYS) {
+      if (state.keys.length >= state.memoryCeiling) {
         set({ memoryLimitHit: true, scanning: false, initialLoading: false });
         return;
       }
@@ -256,16 +263,21 @@ export const useKeysStore = create<KeysState>()(
         const merged = [...current.keys];
 
         for (const item of res.keys) {
-          if (merged.length >= MEMORY_CEILING_KEYS) break;
+          if (merged.length >= current.memoryCeiling) break;
           if (!nextSet.has(item.name)) {
             nextSet.add(item.name);
             merged.push(item);
           }
         }
 
-        const hitCeiling = merged.length >= MEMORY_CEILING_KEYS;
+        const hitCeiling = merged.length >= current.memoryCeiling;
         const nextCursor = String(res.cursor ?? '0');
         const hasMore = !hitCeiling && nextCursor !== '0' && nextCursor !== '{}';
+        const nextViewMode = current.viewModePinned
+          ? current.viewMode
+          : merged.length > AUTO_TREE_THRESHOLD
+            ? 'tree'
+            : 'table';
 
         set({
           keys: merged,
@@ -273,6 +285,7 @@ export const useKeysStore = create<KeysState>()(
           cursor: nextCursor,
           hasMore,
           totalEstimate: res.total_in_db ?? current.totalEstimate,
+          viewMode: nextViewMode,
           scanning: false,
           initialLoading: false,
           memoryLimitHit: hitCeiling,
@@ -313,9 +326,14 @@ export const useKeysStore = create<KeysState>()(
 
     setTtlFilter: (ttl) => set({ ttlFilter: ttl }),
     setBatchSize: (size) => set({ batchSize: size }),
-    setViewMode: (mode) => set({ viewMode: mode }),
+    setViewMode: (mode) => set({ viewMode: mode, viewModePinned: true }),
     setAutoRefresh: (enabled) => set({ autoRefresh: enabled }),
     setAutoRefreshIntervalSec: (seconds) => set({ autoRefreshIntervalSec: seconds }),
+    raiseMemoryCeiling: (step = MEMORY_CEILING_KEYS) =>
+      set((s) => ({
+        memoryCeiling: s.memoryCeiling + step,
+        memoryLimitHit: false,
+      })),
 
     toggleSort: (field) =>
       set((s) => ({

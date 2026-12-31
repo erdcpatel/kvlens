@@ -42,3 +42,9 @@ git switch -c feat/my-change
 git push -u origin feat/my-change
 gh pr create --fill
 ```
+
+## Release Process
+
+1. Keep the package version aligned in `backend/app/__init__.py`, `frontend/package.json`, and `frontend/package-lock.json`. `pyproject.toml` reads the Python package version from `backend/app/__init__.py`.
+2. Push a `vX.Y.Z` tag to build and publish the candidate to TestPyPI. The workflow installs that candidate and verifies `kvlens --version`.
+3. After the TestPyPI smoke job succeeds, manually dispatch `.github/workflows/release.yml` using the same tag to publish to PyPI. This dispatch rechecks the existing TestPyPI candidate and does not upload it again.

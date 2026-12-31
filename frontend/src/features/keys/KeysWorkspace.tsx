@@ -1,8 +1,9 @@
 import { KeyRound } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { KeyInspectorPanel } from '@/features/inspector/KeyInspectorSheet';
 import { buildKeyMatcher } from '@/lib/matchers';
+import { cn } from '@/lib/utils';
 import { useConnectionStore } from '@/stores/connection-store';
 import { useUiStore } from '@/stores/ui-store';
 import { BulkDeleteDialog } from './BulkDeleteDialog';
@@ -13,6 +14,23 @@ import { KeysTree } from './KeysTree';
 import { useKeysStore } from './keys-store';
 import { NamespaceHygieneDialog } from './NamespaceHygieneDialog';
 import { SelectionActionBar } from './SelectionActionBar';
+
+const INSPECTOR_WIDTH_KEY = 'kvlens_inspector_width';
+const MIN_INSPECTOR_WIDTH = 380;
+const DEFAULT_INSPECTOR_WIDTH = 560;
+
+function loadInspectorWidth(): number {
+  try {
+    const raw = localStorage.getItem(INSPECTOR_WIDTH_KEY);
+    if (raw) {
+      const n = Number(raw);
+      if (Number.isFinite(n) && n >= MIN_INSPECTOR_WIDTH && n <= 1200) return n;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return DEFAULT_INSPECTOR_WIDTH;
+}
 
 export default function KeysWorkspace() {
   const activeConnectionId = useConnectionStore((s) => s.activeConnectionId);
@@ -33,6 +51,44 @@ export default function KeysWorkspace() {
   const [namespacesOpen, setNamespacesOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [inspectorWidth, setInspectorWidth] = useState<number>(loadInspectorWidth);
+  const [resizingInspector, setResizingInspector] = useState(false);
+  const dragStartRef = useRef<{ x: number; w: number } | null>(null);
+
+  const startInspectorResize = useCallback(
+    (e: React.MouseEvent<HTMLHRElement>) => {
+      e.preventDefault();
+      dragStartRef.current = { x: e.clientX, w: inspectorWidth };
+      setResizingInspector(true);
+    },
+    [inspectorWidth],
+  );
+
+  useEffect(() => {
+    if (!resizingInspector) return;
+    const onMove = (e: MouseEvent) => {
+      const start = dragStartRef.current;
+      if (!start) return;
+      const maxW = Math.min(1100, Math.round(window.innerWidth * 0.72));
+      const next = Math.min(maxW, Math.max(MIN_INSPECTOR_WIDTH, start.w + (start.x - e.clientX)));
+      setInspectorWidth(next);
+    };
+    const onUp = () => {
+      setResizingInspector(false);
+      dragStartRef.current = null;
+      try {
+        localStorage.setItem(INSPECTOR_WIDTH_KEY, String(inspectorWidth));
+      } catch {
+        // Ignore storage errors
+      }
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [resizingInspector, inspectorWidth]);
 
   // Trigger initial scan if we landed on Keys with an active connection and empty keys
   useEffect(() => {
@@ -87,8 +143,14 @@ export default function KeysWorkspace() {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       if (e.key === 'Escape' && activeDetailKey) {
-        // Let Radix dialogs handle Escape first if open
-        if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+        // Let Radix dialogs or expanded fullscreen inspector handle Escape first
+        if (
+          document.querySelector(
+            '[role="dialog"], [role="alertdialog"], [data-inspector-expanded="true"]',
+          )
+        ) {
+          return;
+        }
         e.preventDefault();
         setActiveDetailKey(null);
         return;
@@ -147,9 +209,23 @@ export default function KeysWorkspace() {
           <SelectionActionBar />
         </div>
 
-        {/* Right: Docked Inspector Pane (zero blurred backdrop) */}
+        {/* Right: Docked Resizable Inspector Pane (zero blurred backdrop) */}
         {activeDetailKey ? (
-          <div className="w-[46%] min-w-[360px] max-w-[640px] shrink-0 overflow-hidden border-l border-border">
+          <div
+            style={{ width: `${inspectorWidth}px` }}
+            className="relative min-w-[360px] max-w-[72vw] shrink-0 overflow-hidden border-l border-border"
+          >
+            <hr
+              aria-orientation="vertical"
+              aria-label="Resize key inspector"
+              onMouseDown={startInspectorResize}
+              title="Drag to resize inspector"
+              className={cn(
+                'absolute top-0 left-0 z-30 h-full w-1.5 -translate-x-1/2 cursor-col-resize border-0 bg-transparent transition-colors',
+                resizingInspector ? 'bg-primary/60' : 'hover:bg-primary/40',
+              )}
+              data-testid="inspector-resize-handle"
+            />
             <KeyInspectorPanel mode="docked" />
           </div>
         ) : null}

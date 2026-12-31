@@ -1,5 +1,6 @@
-import { Plus, RefreshCw, Search } from 'lucide-react';
+import { Plus, RefreshCw, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { EnvBadge } from '@/components/shared/EnvBadge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
@@ -35,6 +36,7 @@ export function Sidebar() {
   const openCreateConnection = useUiStore((s) => s.openCreateConnection);
 
   const connections = useConnectionStore((s) => s.connections);
+  const activeConnectionId = useConnectionStore((s) => s.activeConnectionId);
   const searchQuery = useConnectionStore((s) => s.searchQuery);
   const setSearchQuery = useConnectionStore((s) => s.setSearchQuery);
   const envFilter = useConnectionStore((s) => s.envFilter);
@@ -43,6 +45,8 @@ export function Sidebar() {
   const connectedCount = useConnectionStore((s) => s.connectedCount);
   const updateLimit = useConnectionStore((s) => s.updateLimit);
   const reloadConfig = useConnectionStore((s) => s.reloadConfig);
+
+  const activeConnection = connections.find((c) => c.id === activeConnectionId) ?? null;
 
   const [width, setWidth] = useState<number>(loadSidebarWidth);
   const [resizing, setResizing] = useState(false);
@@ -186,9 +190,19 @@ export function Sidebar() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter connections..."
-            className="h-9 pl-8 text-sm"
+            className="h-9 pr-7 pl-8 text-sm"
             data-testid="sidebar-search-input"
           />
+          {searchQuery ? (
+            <button
+              type="button"
+              aria-label="Clear connection filter"
+              onClick={() => setSearchQuery('')}
+              className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+            >
+              <X className="size-3.5" />
+            </button>
+          ) : null}
         </div>
 
         <fieldset className="flex flex-wrap gap-1 border-0 p-0" aria-label="Environment filter">
@@ -212,6 +226,43 @@ export function Sidebar() {
       </div>
 
       <Separator />
+
+      {/* Pinned Active Cluster Banner — stays visible even when searching/filtering */}
+      {activeConnection ? (
+        <div
+          className="flex shrink-0 items-center justify-between gap-2 border-b border-primary/25 bg-primary/10 px-3 py-1.5 text-xs"
+          data-testid="sidebar-active-banner"
+        >
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="size-2 shrink-0 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="shrink-0 font-mono text-[9px] font-bold uppercase tracking-wider text-primary">
+              Active
+            </span>
+            <span
+              className="truncate font-semibold text-foreground"
+              title={`${activeConnection.name} (${activeConnection.host}:${activeConnection.port})`}
+            >
+              {activeConnection.name}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <EnvBadge env={activeConnection.env} />
+            {searchQuery || envFilter !== 'ALL' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setEnvFilter('ALL');
+                }}
+                className="rounded px-1 py-0.5 text-[10px] font-medium text-primary hover:bg-primary/15 cursor-pointer"
+                title="Clear search & filter to reveal active connection"
+              >
+                Show
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       {/* Connection List */}
       <div className="flex-1 overflow-y-auto pt-2">

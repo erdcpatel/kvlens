@@ -37,9 +37,9 @@ export function ConnectionCard({
       className={cn(
         'group relative flex flex-col gap-1 rounded-md border p-2 text-left transition-colors',
         isSelected
-          ? 'border-primary/50 border-l-2 border-l-primary bg-primary/10 shadow-xs'
+          ? 'border-primary/60 border-l-[3px] border-l-primary bg-primary/15 ring-1 ring-primary/25 shadow-xs'
           : isConnected
-            ? 'border-emerald-500/30 border-l-2 border-l-emerald-500 bg-card/90 hover:border-primary/40 hover:bg-accent/50'
+            ? 'border-emerald-500/25 border-l-2 border-l-emerald-500/70 bg-card/80 hover:border-primary/40 hover:bg-accent/50'
             : 'border-border/70 bg-card/50 hover:border-border hover:bg-accent/40',
       )}
     >
@@ -60,6 +60,23 @@ export function ConnectionCard({
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            {isSelected ? (
+              <span
+                className="inline-flex items-center gap-1 rounded bg-primary/20 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-primary"
+                data-testid="connection-active-badge"
+              >
+                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Active
+              </span>
+            ) : isConnected ? (
+              <span
+                className="inline-flex items-center gap-1 rounded bg-emerald-500/12 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400"
+                title="Connected in background — click to switch"
+              >
+                <span className="size-1.5 rounded-full bg-emerald-500" />
+                Live
+              </span>
+            ) : null}
             <EnvBadge env={connection.env} />
           </div>
         </div>

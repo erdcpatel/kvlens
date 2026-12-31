@@ -1,8 +1,23 @@
-import { Clock, CopyPlus, Download, Loader2, RefreshCw, Save, Trash2, X } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  CopyPlus,
+  Download,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  RefreshCw,
+  Save,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { CopyButton } from '@/components/shared/CopyButton';
-import { JsonViewer } from '@/components/shared/JsonViewer';
+import { countTextMatches, JsonViewer } from '@/components/shared/JsonViewer';
 import { TypeBadge } from '@/components/shared/TypeBadge';
 import {
   AlertDialog,
@@ -27,6 +42,7 @@ import { useKeysStore } from '@/features/keys/keys-store';
 import { usePermissions } from '@/hooks/usePermissions';
 import { ApiError, apiClient, isAbortOrStaleError } from '@/lib/api-client';
 import { formatBytes, formatIdleTime, formatNumber, formatTtl } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { useConnectionStore } from '@/stores/connection-store';
 import { useUiStore } from '@/stores/ui-store';
 import { HashViewer } from './HashViewer';
@@ -46,6 +62,12 @@ export interface KeyDetailPayload {
   fields?: Array<{ field: string; value: string }>;
 }
 
+const TTL_PRESETS = [
+  { label: '5m', seconds: 300 },
+  { label: '1h', seconds: 3600 },
+  { label: '1d', seconds: 86400 },
+];
+
 function tryFormatJson(val: string): { formatted: string; isJson: boolean } {
   try {
     const parsed = JSON.parse(val);
@@ -56,6 +78,15 @@ function tryFormatJson(val: string): { formatted: string; isJson: boolean } {
     // Not JSON
   }
   return { formatted: val, isJson: false };
+}
+
+function validateJsonDraft(val: string): string | null {
+  try {
+    JSON.parse(val);
+    return null;
+  } catch (err) {
+    return err instanceof Error ? err.message : 'Invalid JSON syntax';
+  }
 }
 
 export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet' }) {
@@ -71,13 +102,20 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
   const [loading, setLoading] = useState(false);
   const [ttlInput, setTtlInput] = useState('');
   const [savingTtl, setSavingTtl] = useState(false);
-  const [prettyJson, setPrettyJson] = useState(true);
   const [editingString, setEditingString] = useState(false);
   const [stringDraft, setStringDraft] = useState('');
   const [loadedAtMs, setLoadedAtMs] = useState<number>(Date.now());
   const [savingString, setSavingString] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
+
+  // Fullscreen & in-value search state
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [valueSearch, setValueSearch] = useState('');
+  const [activeMatchIndex, setActiveMatchIndex] = useState(0);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const loadDetail = useCallback(async () => {
     if (!activeDetailKey || !activeConnectionId) return;
@@ -105,14 +143,112 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
     }
   }, [activeDetailKey, activeConnectionId]);
 
+  // Belt-and-suspenders: reset everything if connection changes while mounted
+  useEffect(() => {
+    setDetail(null);
+    setConfirmDeleteOpen(false);
+    setIsExpanded(false);
+    setValueSearch('');
+    setActiveMatchIndex(0);
+    setSearchOpen(false);
+    setEditingString(false);
+  }, [activeConnectionId]);
+
   useEffect(() => {
     setConfirmDeleteOpen(false);
+    setValueSearch('');
+    setActiveMatchIndex(0);
     if (activeDetailKey) {
       void loadDetail();
     } else {
       setDetail(null);
+      setIsExpanded(false);
     }
   }, [activeDetailKey, loadDetail]);
+
+  // Escape collapses fullscreen first; Cmd/Ctrl+F opens in-value search
+  useEffect(() => {
+    if (!activeDetailKey) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
+        const insideInspector =
+          isExpanded || (containerRef.current?.contains(document.activeElement) ?? false);
+        if (insideInspector) {
+          e.preventDefault();
+          setSearchOpen(true);
+          window.setTimeout(() => searchInputRef.current?.focus(), 0);
+        }
+        return;
+      }
+      if (e.key === 'Escape' && isExpanded) {
+        if (document.querySelector('[role="alertdialog"]')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setIsExpanded(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [activeDetailKey, isExpanded]);
+
+  const jsonInfo = useMemo(() => {
+    if (!detail) return { formatted: '', raw: '', isJson: false };
+    if (detail.type === 'string') {
+      const { formatted, isJson } = tryFormatJson(stringDraft);
+      return { formatted, raw: stringDraft, isJson };
+    }
+    if (detail.type === 'ReJSON-RL') {
+      const raw = typeof detail.value === 'string' ? detail.value : JSON.stringify(detail.value);
+      const { formatted } = tryFormatJson(raw);
+      return { formatted, raw, isJson: true };
+    }
+    return { formatted: '', raw: '', isJson: false };
+  }, [detail, stringDraft]);
+
+  const totalMatches = useMemo(() => {
+    const q = valueSearch.trim();
+    if (!q || !detail) return 0;
+    if (detail.type === 'string' || detail.type === 'ReJSON-RL') {
+      const haystack = jsonInfo.isJson ? jsonInfo.formatted : stringDraft;
+      return countTextMatches(haystack, q);
+    }
+    if (detail.type === 'list' || detail.type === 'set') {
+      const items = Array.isArray(detail.value) ? detail.value : [];
+      const lowerQ = q.toLowerCase();
+      return items.filter((item) => {
+        const s = typeof item === 'string' ? item : JSON.stringify(item);
+        return s.toLowerCase().includes(lowerQ);
+      }).length;
+    }
+    if (detail.type === 'zset') {
+      const items = Array.isArray(detail.value) ? detail.value : [];
+      const lowerQ = q.toLowerCase();
+      return items.filter((entry) => {
+        const member = Array.isArray(entry)
+          ? String(entry[0])
+          : String((entry as { member?: unknown }).member ?? '');
+        const score = Array.isArray(entry)
+          ? String(entry[1])
+          : String((entry as { score?: unknown }).score ?? '');
+        return member.toLowerCase().includes(lowerQ) || score.toLowerCase().includes(lowerQ);
+      }).length;
+    }
+    return 0;
+  }, [valueSearch, detail, jsonInfo, stringDraft]);
+
+  useEffect(() => {
+    setActiveMatchIndex(0);
+  }, [valueSearch, activeDetailKey]);
+
+  const stepMatch = (delta: number) => {
+    if (totalMatches <= 0) return;
+    setActiveMatchIndex((prev) => (prev + delta + totalMatches) % totalMatches);
+  };
+
+  const jsonEditError = useMemo(() => {
+    if (!editingString || !jsonInfo.isJson) return null;
+    return validateJsonDraft(stringDraft);
+  }, [editingString, jsonInfo.isJson, stringDraft]);
 
   const handleSaveTtl = async (seconds: number) => {
     if (!activeDetailKey || !activeConnectionId) return;
@@ -188,6 +324,71 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
     }
   };
 
+  const supportsValueSearch =
+    detail?.type === 'string' ||
+    detail?.type === 'ReJSON-RL' ||
+    detail?.type === 'list' ||
+    detail?.type === 'set' ||
+    detail?.type === 'zset';
+
+  const renderMetadata = () =>
+    detail ? (
+      <>
+        <TypeBadge type={detail.type} />
+        <span className="font-mono text-[11px] tabular-nums">TTL: {formatTtl(detail.ttl)}</span>
+        {detail.memory_bytes !== null && detail.memory_bytes !== undefined ? (
+          <>
+            <span className="text-border">·</span>
+            <span className="font-mono text-[11px] tabular-nums">
+              Mem: {formatBytes(detail.memory_bytes)}
+            </span>
+          </>
+        ) : null}
+        {detail.length !== null && detail.length !== undefined ? (
+          <>
+            <span className="text-border">·</span>
+            <span className="font-mono text-[11px] tabular-nums">
+              Len: {formatNumber(detail.length)}
+            </span>
+          </>
+        ) : null}
+        {detail.idle_time_seconds !== null && detail.idle_time_seconds !== undefined ? (
+          <>
+            <span className="text-border">·</span>
+            <span
+              className="font-mono text-[11px] tabular-nums text-muted-foreground"
+              title="Time since last access (OBJECT IDLETIME)"
+            >
+              Idle: {formatIdleTime(detail.idle_time_seconds)}
+            </span>
+          </>
+        ) : null}
+        {detail.encoding ? (
+          <span className="rounded border border-border bg-muted/60 px-1.5 py-0 font-mono text-[10px] text-muted-foreground">
+            {detail.encoding}
+          </span>
+        ) : null}
+        {detail.slot !== null && detail.slot !== undefined ? (
+          <span
+            className="rounded border border-purple-500/30 bg-purple-500/10 px-1.5 py-0 font-mono text-[10px] font-medium text-purple-700 dark:text-purple-300"
+            title={`Cluster hash slot ${detail.slot} of 16384`}
+          >
+            #{detail.slot}
+          </span>
+        ) : null}
+        {detail.node ? (
+          <span
+            className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0 font-mono text-[10px] text-sky-700 dark:text-sky-300"
+            title="Owning cluster node"
+          >
+            {detail.node}
+          </span>
+        ) : null}
+      </>
+    ) : (
+      <span className="text-xs">Loading metadata…</span>
+    );
+
   const renderValue = () => {
     if (!detail) return null;
     const keyType = detail.type;
@@ -211,68 +412,103 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
     }
 
     if (keyType === 'string') {
-      const { formatted, isJson } = tryFormatJson(stringDraft);
-      const displayVal = prettyJson && isJson ? formatted : stringDraft;
-      const showHighlightedJson = isJson && prettyJson && !editingString;
+      const { formatted, isJson } = jsonInfo;
       return (
         <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              {isJson ? (
-                <Button
-                  type="button"
-                  variant={prettyJson ? 'secondary' : 'outline'}
-                  size="sm"
-                  className="h-6 px-2 text-[11px]"
-                  onClick={() => {
-                    setPrettyJson((v) => !v);
-                    setEditingString(false);
-                  }}
-                >
-                  {prettyJson ? 'Pretty JSON' : 'Raw'}
-                </Button>
-              ) : null}
-              {isJson && !isReadOnly ? (
-                <Button
-                  type="button"
-                  variant={editingString ? 'secondary' : 'outline'}
-                  size="sm"
-                  className="h-6 px-2 text-[11px]"
-                  onClick={() => setEditingString((v) => !v)}
-                >
-                  {editingString ? 'Preview' : 'Edit'}
-                </Button>
-              ) : null}
-              <CopyButton value={displayVal} label="Copy Value" />
-            </div>
-            {!isReadOnly && (!isJson || editingString) ? (
-              <Button
-                type="button"
-                size="sm"
-                className="h-7 px-2.5 text-xs"
-                disabled={savingString}
-                onClick={() => void handleSaveString()}
-              >
-                {savingString ? (
-                  <Loader2 className="size-3 animate-spin" />
+          {!isReadOnly ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                {isJson ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant={editingString ? 'secondary' : 'outline'}
+                      size="sm"
+                      className="h-6 px-2 text-[11px]"
+                      onClick={() => setEditingString((v) => !v)}
+                    >
+                      {editingString ? 'Preview' : 'Edit JSON'}
+                    </Button>
+                    {editingString ? (
+                      <>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-2 text-[11px]"
+                          onClick={() => {
+                            try {
+                              setStringDraft(JSON.stringify(JSON.parse(stringDraft), null, 2));
+                            } catch {
+                              toast.error('Cannot format invalid JSON');
+                            }
+                          }}
+                        >
+                          Format
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-2 text-[11px]"
+                          onClick={() => {
+                            try {
+                              setStringDraft(JSON.stringify(JSON.parse(stringDraft)));
+                            } catch {
+                              toast.error('Cannot minify invalid JSON');
+                            }
+                          }}
+                        >
+                          Minify
+                        </Button>
+                      </>
+                    ) : null}
+                  </>
                 ) : (
-                  <Save className="size-3" />
+                  <CopyButton value={stringDraft} label="Copy Value" />
                 )}
-                <span>Save Value</span>
-              </Button>
-            ) : null}
-          </div>
-          {showHighlightedJson ? (
-            <JsonViewer value={formatted} />
+              </div>
+
+              {!isJson || editingString ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-7 px-2.5 text-xs"
+                  disabled={savingString}
+                  onClick={() => void handleSaveString()}
+                >
+                  {savingString ? (
+                    <Loader2 className="size-3 animate-spin" />
+                  ) : (
+                    <Save className="size-3" />
+                  )}
+                  <span>Save Value</span>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {editingString && jsonEditError ? (
+            <div className="flex items-center gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-800 dark:text-amber-300">
+              <AlertCircle className="size-3.5 shrink-0" />
+              <span className="truncate font-mono">{jsonEditError}</span>
+            </div>
+          ) : null}
+
+          {isJson && !editingString ? (
+            <JsonViewer
+              value={formatted}
+              rawValue={stringDraft}
+              searchQuery={valueSearch}
+              activeMatchIndex={activeMatchIndex}
+              expandedView={isExpanded}
+            />
           ) : (
             <textarea
-              value={displayVal}
+              value={stringDraft}
               readOnly={isReadOnly}
-              onChange={(e) => {
-                setPrettyJson(false);
-                setStringDraft(e.target.value);
-              }}
-              rows={16}
+              onChange={(e) => setStringDraft(e.target.value)}
+              rows={isExpanded ? 28 : 16}
               className="w-full rounded-md border border-input bg-background/80 p-3 font-mono text-xs leading-relaxed text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               data-testid="inspector-string-editor"
             />
@@ -282,7 +518,15 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
     }
 
     if (keyType === 'list' || keyType === 'set') {
-      const items = Array.isArray(detail.value) ? detail.value : [];
+      const allItems = Array.isArray(detail.value) ? detail.value : [];
+      const q = valueSearch.trim().toLowerCase();
+      const items = allItems
+        .map((item, idx) => ({
+          idx,
+          strVal: typeof item === 'string' ? item : JSON.stringify(item),
+        }))
+        .filter((row) => !q || row.strVal.toLowerCase().includes(q));
+
       return (
         <div className="overflow-hidden rounded-md border border-border">
           <table className="w-full border-collapse text-left text-xs">
@@ -294,9 +538,14 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
               </tr>
             </thead>
             <tbody>
-              {items.map((item, idx) => {
-                const strVal = typeof item === 'string' ? item : JSON.stringify(item);
-                return (
+              {items.length === 0 ? (
+                <tr>
+                  <td colSpan={3} className="px-3 py-6 text-center text-xs text-muted-foreground">
+                    No matching items
+                  </td>
+                </tr>
+              ) : (
+                items.map(({ idx, strVal }) => (
                   <tr key={`${idx}-${strVal.slice(0, 24)}`} className="border-b border-border/50">
                     <td className="px-3 py-2 font-mono text-muted-foreground">{idx}</td>
                     <td className="break-all px-3 py-2 font-mono text-foreground">{strVal}</td>
@@ -304,8 +553,8 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
                       <CopyButton value={strVal} label="" className="size-6 px-0" />
                     </td>
                   </tr>
-                );
-              })}
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -313,7 +562,23 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
     }
 
     if (keyType === 'zset') {
-      const items = Array.isArray(detail.value) ? detail.value : [];
+      const allItems = Array.isArray(detail.value) ? detail.value : [];
+      const q = valueSearch.trim().toLowerCase();
+      const items = allItems
+        .map((entry, idx) => ({
+          idx,
+          member: Array.isArray(entry)
+            ? String(entry[0])
+            : String((entry as { member?: unknown }).member ?? ''),
+          score: Array.isArray(entry)
+            ? String(entry[1])
+            : String((entry as { score?: unknown }).score ?? ''),
+        }))
+        .filter(
+          (row) =>
+            !q || row.member.toLowerCase().includes(q) || row.score.toLowerCase().includes(q),
+        );
+
       return (
         <div className="overflow-hidden rounded-md border border-border">
           <table className="w-full border-collapse text-left text-xs">
@@ -324,22 +589,22 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
               </tr>
             </thead>
             <tbody>
-              {items.map((entry, idx) => {
-                const member = Array.isArray(entry)
-                  ? String(entry[0])
-                  : String((entry as { member?: unknown }).member ?? '');
-                const score = Array.isArray(entry)
-                  ? String(entry[1])
-                  : String((entry as { score?: unknown }).score ?? '');
-                return (
+              {items.length === 0 ? (
+                <tr>
+                  <td colSpan={2} className="px-3 py-6 text-center text-xs text-muted-foreground">
+                    No matching members
+                  </td>
+                </tr>
+              ) : (
+                items.map(({ idx, member, score }) => (
                   <tr key={`${idx}-${member.slice(0, 24)}`} className="border-b border-border/50">
                     <td className="break-all px-3 py-2 font-mono text-foreground">{member}</td>
                     <td className="px-3 py-2 text-right font-mono text-amber-700 dark:text-amber-300">
                       {score}
                     </td>
                   </tr>
-                );
-              })}
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -347,22 +612,35 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
     }
 
     // ReJSON-RL or fallback JSON view
-    const pretty =
-      typeof detail.value === 'string'
-        ? tryFormatJson(detail.value).formatted
-        : JSON.stringify(detail.value, null, 2);
-
     return (
-      <div className="space-y-2">
-        <CopyButton value={pretty} label="Copy JSON" />
-        <JsonViewer value={pretty} />
-      </div>
+      <JsonViewer
+        value={jsonInfo.formatted}
+        rawValue={jsonInfo.raw}
+        searchQuery={valueSearch}
+        activeMatchIndex={activeMatchIndex}
+        expandedView={isExpanded}
+      />
     );
   };
 
+  const expandButton = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
+      aria-label={isExpanded ? 'Exit full screen' : 'Expand full screen'}
+      title={isExpanded ? 'Exit full screen (Esc)' : 'Expand full screen'}
+      onClick={() => setIsExpanded((v) => !v)}
+      data-testid="inspector-expand-btn"
+    >
+      {isExpanded ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+    </Button>
+  );
+
   const inspectorBody = (
     <>
-      {mode === 'docked' ? (
+      {mode === 'docked' || isExpanded ? (
         <div className="flex shrink-0 flex-col gap-1 border-b border-border px-4 py-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
@@ -376,153 +654,50 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
                 <CopyButton value={activeDetailKey} label="" className="size-6 shrink-0 px-0" />
               ) : null}
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
-              aria-label="Close inspector"
-              onClick={() => setActiveDetailKey(null)}
-              data-testid="inspector-close-btn"
-            >
-              <X className="size-3.5" />
-            </Button>
+            <div className="flex shrink-0 items-center gap-1">
+              {expandButton}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
+                aria-label="Close inspector"
+                onClick={() => {
+                  setIsExpanded(false);
+                  setActiveDetailKey(null);
+                }}
+                data-testid="inspector-close-btn"
+              >
+                <X className="size-3.5" />
+              </Button>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
-            {detail ? (
-              <>
-                <TypeBadge type={detail.type} />
-                <span className="font-mono text-[11px] tabular-nums">
-                  TTL: {formatTtl(detail.ttl)}
-                </span>
-                {detail.memory_bytes !== null && detail.memory_bytes !== undefined ? (
-                  <>
-                    <span className="text-border">·</span>
-                    <span className="font-mono text-[11px] tabular-nums">
-                      Mem: {formatBytes(detail.memory_bytes)}
-                    </span>
-                  </>
-                ) : null}
-                {detail.length !== null && detail.length !== undefined ? (
-                  <>
-                    <span className="text-border">·</span>
-                    <span className="font-mono text-[11px] tabular-nums">
-                      Len: {formatNumber(detail.length)}
-                    </span>
-                  </>
-                ) : null}
-                {detail.idle_time_seconds !== null && detail.idle_time_seconds !== undefined ? (
-                  <>
-                    <span className="text-border">·</span>
-                    <span
-                      className="font-mono text-[11px] tabular-nums text-muted-foreground"
-                      title="Time since last access (OBJECT IDLETIME)"
-                    >
-                      Idle: {formatIdleTime(detail.idle_time_seconds)}
-                    </span>
-                  </>
-                ) : null}
-                {detail.encoding ? (
-                  <span className="rounded border border-border bg-muted/60 px-1.5 py-0 font-mono text-[10px] text-muted-foreground">
-                    {detail.encoding}
-                  </span>
-                ) : null}
-                {detail.slot !== null && detail.slot !== undefined ? (
-                  <span
-                    className="rounded border border-purple-500/30 bg-purple-500/10 px-1.5 py-0 font-mono text-[10px] font-medium text-purple-700 dark:text-purple-300"
-                    title={`Cluster hash slot ${detail.slot} of 16384`}
-                  >
-                    #{detail.slot}
-                  </span>
-                ) : null}
-                {detail.node ? (
-                  <span
-                    className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0 font-mono text-[10px] text-sky-700 dark:text-sky-300"
-                    title="Owning cluster node"
-                  >
-                    {detail.node}
-                  </span>
-                ) : null}
-              </>
-            ) : (
-              <span className="text-xs">Loading metadata…</span>
-            )}
+            {renderMetadata()}
           </div>
         </div>
       ) : (
         <SheetHeader>
-          <div className="flex items-center gap-2">
-            <SheetTitle title={activeDetailKey ?? ''}>{activeDetailKey}</SheetTitle>
-            {activeDetailKey ? (
-              <CopyButton value={activeDetailKey} label="" className="size-6 px-0" />
-            ) : null}
+          <div className="flex items-center justify-between gap-2 pr-6">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <SheetTitle title={activeDetailKey ?? ''} className="truncate">
+                {activeDetailKey}
+              </SheetTitle>
+              {activeDetailKey ? (
+                <CopyButton value={activeDetailKey} label="" className="size-6 shrink-0 px-0" />
+              ) : null}
+            </div>
+            {expandButton}
           </div>
           <SheetDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">
-            {detail ? (
-              <>
-                <TypeBadge type={detail.type} />
-                <span className="font-mono text-[11px] tabular-nums">
-                  TTL: {formatTtl(detail.ttl)}
-                </span>
-                {detail.memory_bytes !== null && detail.memory_bytes !== undefined ? (
-                  <>
-                    <span className="text-border">·</span>
-                    <span className="font-mono text-[11px] tabular-nums">
-                      Mem: {formatBytes(detail.memory_bytes)}
-                    </span>
-                  </>
-                ) : null}
-                {detail.length !== null && detail.length !== undefined ? (
-                  <>
-                    <span className="text-border">·</span>
-                    <span className="font-mono text-[11px] tabular-nums">
-                      Len: {formatNumber(detail.length)}
-                    </span>
-                  </>
-                ) : null}
-                {detail.idle_time_seconds !== null && detail.idle_time_seconds !== undefined ? (
-                  <>
-                    <span className="text-border">·</span>
-                    <span
-                      className="font-mono text-[11px] tabular-nums text-muted-foreground"
-                      title="Time since last access (OBJECT IDLETIME)"
-                    >
-                      Idle: {formatIdleTime(detail.idle_time_seconds)}
-                    </span>
-                  </>
-                ) : null}
-                {detail.encoding ? (
-                  <span className="rounded border border-border bg-muted/60 px-1.5 py-0 font-mono text-[10px] text-muted-foreground">
-                    {detail.encoding}
-                  </span>
-                ) : null}
-                {detail.slot !== null && detail.slot !== undefined ? (
-                  <span
-                    className="rounded border border-purple-500/30 bg-purple-500/10 px-1.5 py-0 font-mono text-[10px] font-medium text-purple-700 dark:text-purple-300"
-                    title={`Cluster hash slot ${detail.slot} of 16384`}
-                  >
-                    #{detail.slot}
-                  </span>
-                ) : null}
-                {detail.node ? (
-                  <span
-                    className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0 font-mono text-[10px] text-sky-700 dark:text-sky-300"
-                    title="Owning cluster node"
-                  >
-                    {detail.node}
-                  </span>
-                ) : null}
-              </>
-            ) : (
-              <span>Loading metadata…</span>
-            )}
+            {renderMetadata()}
           </SheetDescription>
         </SheetHeader>
       )}
 
       {/* Action & TTL bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/25 px-4 py-2 text-xs">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Clock className="size-3.5 text-muted-foreground" />
           <Input
             type="number"
@@ -555,11 +730,45 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
               >
                 Persist
               </Button>
+              <div className="hidden items-center gap-0.5 sm:flex">
+                {TTL_PRESETS.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    disabled={savingTtl}
+                    onClick={() => void handleSaveTtl(p.seconds)}
+                    className="rounded border border-border bg-background/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer disabled:opacity-50"
+                    title={`Set TTL to ${p.label} (${p.seconds}s)`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
             </>
           ) : null}
         </div>
 
         <div className="flex items-center gap-1">
+          {supportsValueSearch ? (
+            <Button
+              type="button"
+              variant={searchOpen ? 'secondary' : 'outline'}
+              size="sm"
+              className="h-7 px-2 text-[11px]"
+              onClick={() => {
+                setSearchOpen((v) => !v);
+                if (!searchOpen) {
+                  window.setTimeout(() => searchInputRef.current?.focus(), 0);
+                } else {
+                  setValueSearch('');
+                }
+              }}
+              title="Search inside value (⌘F)"
+              data-testid="inspector-search-toggle"
+            >
+              <Search className="size-3" />
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="outline"
@@ -613,6 +822,91 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
         </div>
       </div>
 
+      {/* Inline Search-in-Value Bar */}
+      {searchOpen && supportsValueSearch ? (
+        <div
+          className="flex shrink-0 items-center gap-1.5 border-b border-border bg-surface/60 px-4 py-1.5"
+          data-testid="inspector-value-search-bar"
+        >
+          <Search className="size-3.5 shrink-0 text-muted-foreground" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={valueSearch}
+            onChange={(e) => setValueSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                stepMatch(e.shiftKey ? -1 : 1);
+              } else if (e.key === 'Escape') {
+                e.stopPropagation();
+                setSearchOpen(false);
+                setValueSearch('');
+              }
+            }}
+            placeholder={
+              detail?.type === 'string' || detail?.type === 'ReJSON-RL'
+                ? 'Find in value (Enter / Shift+Enter to jump)…'
+                : 'Filter items…'
+            }
+            className="h-7 flex-1 rounded-md border border-input bg-background px-2.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            data-testid="inspector-value-search-input"
+          />
+          {valueSearch.trim() ? (
+            <span
+              className={cn(
+                'shrink-0 font-mono text-[11px] tabular-nums',
+                totalMatches > 0 ? 'text-foreground' : 'text-destructive',
+              )}
+              data-testid="inspector-value-search-count"
+            >
+              {totalMatches > 0
+                ? detail?.type === 'string' || detail?.type === 'ReJSON-RL'
+                  ? `${activeMatchIndex + 1} / ${totalMatches}`
+                  : `${totalMatches} match${totalMatches === 1 ? '' : 'es'}`
+                : '0 matches'}
+            </span>
+          ) : null}
+          {totalMatches > 0 && (detail?.type === 'string' || detail?.type === 'ReJSON-RL') ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="size-6"
+                aria-label="Previous match"
+                onClick={() => stepMatch(-1)}
+              >
+                <ChevronUp className="size-3.5" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="size-6"
+                aria-label="Next match"
+                onClick={() => stepMatch(1)}
+              >
+                <ChevronDown className="size-3.5" />
+              </Button>
+            </>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="size-6 text-muted-foreground hover:text-foreground"
+            aria-label="Close value search"
+            onClick={() => {
+              setSearchOpen(false);
+              setValueSearch('');
+            }}
+          >
+            <X className="size-3.5" />
+          </Button>
+        </div>
+      ) : null}
+
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         {loading && !detail ? (
           <div className="flex items-center justify-center py-16 text-xs text-muted-foreground">
@@ -628,8 +922,28 @@ export function KeyInspectorPanel({ mode = 'sheet' }: { mode?: 'docked' | 'sheet
 
   return (
     <>
-      {mode === 'docked' ? (
-        <aside className="flex h-full min-w-0 flex-col bg-card" data-testid="key-inspector-sheet">
+      {isExpanded && activeDetailKey ? (
+        <>
+          <div
+            className="fixed inset-0 z-[1055] bg-black/55 backdrop-blur-[2px]"
+            aria-hidden="true"
+            onClick={() => setIsExpanded(false)}
+          />
+          <aside
+            ref={containerRef}
+            data-inspector-expanded="true"
+            className="fixed inset-4 z-[1060] flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-2xl"
+            data-testid="key-inspector-sheet"
+          >
+            {inspectorBody}
+          </aside>
+        </>
+      ) : mode === 'docked' ? (
+        <aside
+          ref={containerRef}
+          className="flex h-full min-w-0 flex-col bg-card"
+          data-testid="key-inspector-sheet"
+        >
           {inspectorBody}
         </aside>
       ) : (

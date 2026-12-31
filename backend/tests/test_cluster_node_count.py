@@ -1,5 +1,4 @@
 import asyncio
-import pytest
 from unittest.mock import MagicMock, AsyncMock, PropertyMock, patch
 from redis.asyncio.cluster import RedisCluster
 from app.redis_manager import RedisManager

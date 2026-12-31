@@ -6,8 +6,7 @@ from app.db import (
     get_connection,
     create_connection,
     update_connection,
-    delete_connection,
-    get_active_connection
+    delete_connection
 )
 from app.models import (
     ConnectionCreate,
@@ -17,7 +16,6 @@ from app.models import (
     ConnectionTestRequest,
     SavedConnectionTestRequest,
     ConnectionTestResponse,
-    ActiveConnectionStatus,
     ClusterDiscoveryRequest,
     ClusterDiscoveryResponse,
 )

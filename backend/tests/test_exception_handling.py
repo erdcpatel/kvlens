@@ -1,18 +1,13 @@
 import pytest
-import sqlite3
 from fastapi import HTTPException
-from fastapi.testclient import TestClient
 from redis.exceptions import (
     AuthenticationError,
     ReadOnlyError,
     ClusterDownError,
     TimeoutError as RedisTimeoutError,
-    ConnectionError as RedisConnectionError,
     ResponseError,
-    RedisError,
 )
 
-from app.main import app
 from app.routers.keys import raise_mapped_exception
 
 

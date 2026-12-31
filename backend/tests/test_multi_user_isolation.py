@@ -98,9 +98,6 @@ def test_request_scoped_connection_isolation():
 
 def test_readonly_permission_scoped_to_target_connection():
     """Verify that read-only enforcement checks the specific connection targeted by X-Connection-ID."""
-    mock_client_dev = AsyncMock()
-    mock_client_prod = AsyncMock()
-
     redis_manager._conn_infos = {
         "conn-dev": {
             "id": "conn-dev",

@@ -1,10 +1,9 @@
 import asyncio
 import math
-import re
 import statistics
 import time
 import uuid
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException
 from redis.asyncio.cluster import RedisCluster
@@ -373,7 +372,7 @@ return {{__ri_result, __ri_elapsed_us}}
         try:
             # Pre-load script to eliminate body retransmission overhead (EVALSHA)
             sha = await client.script_load(instrumented_script)
-        except Exception as e:
+        except Exception:
             # If instrumenting fails, try running raw script
             try:
                 raw_res = await client.eval(clean_script, len(keys), *keys, *args)

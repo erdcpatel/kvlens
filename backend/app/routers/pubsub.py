@@ -2,11 +2,10 @@ import asyncio
 import datetime
 import json
 from typing import Optional
-from fastapi import APIRouter, HTTPException, Query, Body, Depends, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, HTTPException, Query, Depends, WebSocket, WebSocketDisconnect
 import redis.asyncio as aioredis
 from redis.asyncio.cluster import RedisCluster, ClusterNode
 from redis.exceptions import (
-    RedisError,
     AuthenticationError,
     ConnectionError as RedisConnectionError,
     TimeoutError as RedisTimeoutError,

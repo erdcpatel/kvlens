@@ -8,7 +8,6 @@ from typing import Optional, Dict, Any, List
 from fastapi import APIRouter, HTTPException, Query, Body, Response, Depends
 from pydantic import BaseModel, Field
 from redis.exceptions import (
-    RedisError,
     AuthenticationError,
     ConnectionError as RedisConnectionError,
     TimeoutError as RedisTimeoutError,

@@ -1,7 +1,6 @@
 import logging
-import pytest
 from fastapi.testclient import TestClient
-from app.logger import setup_logging, logger, LOG_FORMAT
+from app.logger import setup_logging
 from app.main import app
 
 

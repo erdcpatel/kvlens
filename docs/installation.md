@@ -50,7 +50,7 @@ pip install -r backend/requirements.txt
 
 # Build the React 19 + TypeScript + Tailwind v4 frontend
 cd frontend
-npm install
+npm ci
 npm run build
 cd ..
 

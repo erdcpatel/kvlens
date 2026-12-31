@@ -1,4 +1,3 @@
-import pytest
 import asyncio
 from fastapi.testclient import TestClient
 from app.main import app
@@ -265,7 +264,6 @@ def test_cluster_total_in_db_sums_primaries():
 
 
 def test_cluster_memory_analysis_samples_past_first_batch():
-    import asyncio
     from unittest.mock import patch, AsyncMock
     from app.redis_manager import redis_manager
 
@@ -278,7 +276,6 @@ def test_cluster_memory_analysis_samples_past_first_batch():
 
 
 def test_cluster_node_stats_maps_replicas_to_masters():
-    import asyncio
     from types import SimpleNamespace
     from unittest.mock import MagicMock, AsyncMock
     from redis.asyncio.cluster import RedisCluster

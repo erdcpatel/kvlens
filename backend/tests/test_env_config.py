@@ -1,6 +1,4 @@
-import os
-import pytest
-from app.config_loader import expand_env_vars, load_env_file, sync_connections_from_config
+from app.config_loader import expand_env_vars
 
 
 def test_expand_env_vars_exact_match(monkeypatch):
@@ -46,7 +44,7 @@ def test_expand_env_vars_recursive(monkeypatch):
 def test_check_and_sync_if_modified(tmp_path):
     import time
     from app.config_loader import check_and_sync_if_modified
-    from app.db import get_connection, get_db_connection, init_db
+    from app.db import get_db_connection, init_db
 
     init_db()
     test_yaml = tmp_path / "dynamic_connections.yaml"

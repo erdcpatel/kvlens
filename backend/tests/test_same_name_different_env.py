@@ -1,5 +1,4 @@
-import pytest
-from app.db import init_db, list_connections, get_db_connection
+from app.db import init_db, list_connections
 from app.config_loader import sync_connections_from_config
 
 

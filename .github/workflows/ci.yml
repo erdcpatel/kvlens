@@ -2,9 +2,12 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, "feat/**"]
+    branches: [main]
   push:
     branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   frontend:
@@ -35,28 +38,32 @@ jobs:
           path: frontend/dist/
 
   backend:
-    name: Backend pytest (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    name: Backend pytest (Python ${{ matrix.python-version }} / ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, macos-latest]
         python-version: ["3.11", "3.12", "3.13"]
-    services:
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 5
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
+
+      - name: Install and start Redis (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y redis-server
+          sudo service redis-server start
+
+      - name: Install and start Redis (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install redis
+          brew services start redis
 
       - name: Install backend & test dependencies
         run: |
@@ -65,6 +72,19 @@ jobs:
 
       - name: Run pytest
         run: pytest -q
+
+  lint:
+    name: Python lint (Ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install Ruff
+        run: python -m pip install ruff
+      - name: Run Ruff
+        run: ruff check backend
 
   packaging:
     name: Wheel packaging smoke check

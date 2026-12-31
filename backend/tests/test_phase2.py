@@ -3,7 +3,6 @@ import urllib.parse
 from fastapi.testclient import TestClient
 from app.main import app
 from app.db import create_connection, delete_connection
-from app.redis_manager import redis_manager
 
 
 @pytest.fixture(scope="module")

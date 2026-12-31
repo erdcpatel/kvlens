@@ -10,7 +10,6 @@ from app.models import (
     LuaBenchmarkResponse,
     ClusterMatrixResponse,
 )
-from app.logger import logger
 from app.dependencies import get_target_conn_id, require_write_permission
 from app.routers.keys import raise_mapped_exception
 

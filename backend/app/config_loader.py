@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Optional, List, Dict, Any
 import yaml
 
-from app.db import upsert_config_connection, list_connections
+from app.db import upsert_config_connection
 
 logger = logging.getLogger(__name__)
 

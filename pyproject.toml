@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.25.0"]
+requires = ["hatchling>=1.27.0"]
 build-backend = "hatchling.build"
 
 [project]
@@ -7,7 +7,8 @@ name = "kvlens"
 dynamic = ["version"]
 description = "Lightweight, non-blocking web workbench for Redis and Redis Cluster"
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [
     { name = "Dhaval Lunagariya" }
@@ -49,7 +50,9 @@ kvlens = "app.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/erdcpatel/kvlens"
+Documentation = "https://github.com/erdcpatel/kvlens/blob/main/docs/usage.md"
 Repository = "https://github.com/erdcpatel/kvlens"
+Changelog = "https://github.com/erdcpatel/kvlens/releases"
 Issues = "https://github.com/erdcpatel/kvlens/issues"
 
 [tool.hatch.version]
@@ -69,6 +72,7 @@ packages = ["backend/app"]
 include = [
     "/backend/app",
     "/frontend/dist",
+    "/LICENSE",
     "/README.md",
     "/pyproject.toml",
 ]

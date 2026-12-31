@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "Publish to TestPyPI only, or validate there before PyPI"
+        description: "Publish a TestPyPI candidate or promote an existing candidate to PyPI"
         required: true
         default: "testpypi"
         type: choice
@@ -23,8 +23,41 @@ jobs:
   build:
     name: Build frontend & Python distributions
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release-version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Verify release ref and source version
+        id: release-version
+        env:
+          RELEASE_EVENT: ${{ github.event_name }}
+          RELEASE_REF: ${{ github.ref }}
+        run: |
+          source_version="$(PYTHONPATH=backend python -c 'from app import __version__; print(__version__)')"
+          case "$RELEASE_EVENT:$RELEASE_REF" in
+            push:refs/tags/v*)
+              tag_version="${RELEASE_REF#refs/tags/v}"
+              if [ "$tag_version" != "$source_version" ]; then
+                echo "Tag version $tag_version does not match package version $source_version." >&2
+                exit 1
+              fi
+              ;;
+            workflow_dispatch:refs/heads/main)
+              ;;
+            workflow_dispatch:refs/tags/v*)
+              tag_version="${RELEASE_REF#refs/tags/v}"
+              if [ "$tag_version" != "$source_version" ]; then
+                echo "Tag version $tag_version does not match package version $source_version." >&2
+                exit 1
+              fi
+              ;;
+            *)
+              echo "Release workflow must run from main or a matching v* tag." >&2
+              exit 1
+              ;;
+          esac
+          echo "version=$source_version" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v7
         with:
@@ -53,10 +86,10 @@ jobs:
           name: kvlens-dist
           path: release-dist/
 
-  publish-testpypi:
+  publish_testpypi:
     name: Publish to TestPyPI
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi'
     runs-on: ubuntu-latest
     environment:
       name: testpypi
@@ -73,10 +106,69 @@ jobs:
           repository-url: https://test.pypi.org/legacy/
           packages-dir: release-dist/
 
-  publish-pypi:
+  testpypi_smoke:
+    name: Install and smoke-test TestPyPI candidate
+    needs: [build, publish_testpypi]
+    if: >-
+      always() &&
+      needs.build.result == 'success' &&
+      (
+        (github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi' && needs.publish_testpypi.result == 'success') ||
+        (github.event_name == 'workflow_dispatch' && inputs.target == 'pypi' && needs.publish_testpypi.result == 'skipped') ||
+        (github.event_name == 'push' && needs.publish_testpypi.result == 'skipped')
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install runtime dependencies from PyPI
+        run: python -m pip install --index-url https://pypi.org/simple/ -r backend/requirements.txt
+
+      - name: Install package from TestPyPI and verify CLI
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          python -m pip install --upgrade pip
+          for attempt in {1..12}; do
+            if python -m pip install \
+              --index-url https://test.pypi.org/simple/ \
+              --no-deps \
+              "kvlens==$VERSION"; then
+              break
+            fi
+            if [ "$attempt" -eq 12 ]; then
+              echo "Could not install kvlens==$VERSION from TestPyPI after 12 attempts." >&2
+              exit 1
+            fi
+            sleep 10
+          done
+          candidate_version="$(python -m pip show kvlens | awk '$1 == "Version:" { print $2 }')"
+          if [ "$candidate_version" != "$VERSION" ]; then
+            echo "Expected TestPyPI candidate metadata version $VERSION, got '$candidate_version'." >&2
+            exit 1
+          fi
+          installed_version="$(kvlens --version)"
+          expected_version="kvlens $VERSION"
+          if [ "$installed_version" != "$expected_version" ]; then
+            echo "Expected '$expected_version', got '$installed_version'." >&2
+            exit 1
+          fi
+
+  publish_pypi:
     name: Publish to PyPI
-    needs: [build, publish-testpypi]
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.target == 'pypi')
+    needs: [build, testpypi_smoke]
+    if: >-
+      always() &&
+      needs.build.result == 'success' &&
+      needs.testpypi_smoke.result == 'success' &&
+      (
+        github.event_name == 'push' ||
+        (github.event_name == 'workflow_dispatch' && inputs.target == 'pypi')
+      )
     runs-on: ubuntu-latest
     environment:
       name: pypi

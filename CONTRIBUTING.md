@@ -42,3 +42,9 @@ git switch -c feat/my-change
 git push -u origin feat/my-change
 gh pr create --fill
 ```
+
+## Release Process
+
+1. Keep the package version aligned in `backend/app/__init__.py`, `frontend/package.json`, and `frontend/package-lock.json`. `pyproject.toml` reads the Python package version from `backend/app/__init__.py`.
+2. Manually dispatch `.github/workflows/release.yml` from `main` with `target: testpypi`. This builds and publishes the TestPyPI candidate, then installs it from TestPyPI and verifies its package and CLI versions.
+3. After that smoke job succeeds, promote with either a matching `vX.Y.Z` tag or a manual dispatch with `target: pypi`. Both paths smoke-test the existing TestPyPI candidate without uploading it again; PyPI publication proceeds only after that check passes. Use one promotion path, not both.

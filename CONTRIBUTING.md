@@ -46,5 +46,5 @@ gh pr create --fill
 ## Release Process
 
 1. Keep the package version aligned in `backend/app/__init__.py`, `frontend/package.json`, and `frontend/package-lock.json`. `pyproject.toml` reads the Python package version from `backend/app/__init__.py`.
-2. Push a `vX.Y.Z` tag to build and publish the candidate to TestPyPI. The workflow installs that candidate and verifies `kvlens --version`.
-3. After the TestPyPI smoke job succeeds, manually dispatch `.github/workflows/release.yml` using the same tag to publish to PyPI. This dispatch rechecks the existing TestPyPI candidate and does not upload it again.
+2. Manually dispatch `.github/workflows/release.yml` from `main` with `target: testpypi`. This builds and publishes the TestPyPI candidate, then installs it from TestPyPI and verifies its package and CLI versions.
+3. After that smoke job succeeds, promote with either a matching `vX.Y.Z` tag or a manual dispatch with `target: pypi`. Both paths smoke-test the existing TestPyPI candidate without uploading it again; PyPI publication proceeds only after that check passes. Use one promotion path, not both.

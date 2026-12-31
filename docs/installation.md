@@ -6,7 +6,7 @@ This guide covers all ways to install, configure, and run **KVLens**—from stan
 
 ## Prerequisites
 
-- **Python:** 3.10, 3.11, 3.12, or 3.13
+- **Python:** 3.11, 3.12, or 3.13
 - **Redis:** Standalone, Sentinel, or Redis Cluster (Redis 5, 6, 7, or 8)
 - **Node.js 18+:** Only required if building the frontend from source
 

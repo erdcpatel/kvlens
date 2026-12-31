@@ -1,15 +1,13 @@
 import os
-import pytest
 from app.db import (
     create_connection,
     update_connection,
     get_connection,
-    upsert_config_connection,
     get_db_connection,
     init_db
 )
 from app.crypto import encrypt_secret, decrypt_secret
-from app.config_loader import expand_env_vars, sync_connections_from_config
+from app.config_loader import sync_connections_from_config
 from fastapi.testclient import TestClient
 from app.main import app
 

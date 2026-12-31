@@ -4,6 +4,7 @@ Lightweight, non-blocking web workbench for **Redis®** and **Redis Cluster** bu
 
 [![PyPI version](https://img.shields.io/pypi/v/kvlens.svg)](https://pypi.org/project/kvlens/)
 [![Python versions](https://img.shields.io/pypi/pyversions/kvlens.svg)](https://pypi.org/project/kvlens/)
+[![CI](https://img.shields.io/github/actions/workflow/status/erdcpatel/kvlens/ci.yml?branch=main&label=CI)](https://github.com/erdcpatel/kvlens/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/erdcpatel/kvlens/blob/main/LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/erdcpatel/kvlens.svg?style=social)](https://github.com/erdcpatel/kvlens)
 
@@ -77,6 +78,8 @@ if __name__ == "__main__":
 ## Contributing
 
 Contributions are welcome via feature branches and pull requests against `main`. Before opening a PR, run the frontend checks, backend pytest suite, and Playwright E2E tests as described in the [Local Testing Guide](https://github.com/erdcpatel/kvlens/blob/main/docs/LOCAL_TESTING.md).
+
+See the [contribution guide](https://github.com/erdcpatel/kvlens/blob/main/CONTRIBUTING.md), [Code of Conduct](https://github.com/erdcpatel/kvlens/blob/main/CODE_OF_CONDUCT.md), and [security policy](https://github.com/erdcpatel/kvlens/blob/main/SECURITY.md).
 
 ## License
 

@@ -12,9 +12,9 @@ cd kvlens
 
 python3 -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
-pip install -r backend/requirements.txt
 
 cd frontend && npm ci && npm run build && cd ..
+python -m pip install -e ".[dev]"
 ```
 
 ## Non-Negotiable Redis Safety Rules
@@ -26,17 +26,19 @@ cd frontend && npm ci && npm run build && cd ..
 
 ## Verification Checklist Before Opening a PR
 
-1. **Frontend:** `cd frontend && npm run typecheck && npm run lint && npm test && npm run build`
-2. **Backend:** `pytest -q`
-3. **Playwright E2E (if UI or cluster behavior changed):** `cd frontend && npm run test:e2e`
-4. **Visual QA:** Check changed screens in both **Dark** and **Light** themes at `1440×900`.
-5. **Docs:** Update `README.md`, `docs/installation.md`, or `docs/usage.md` for any new flags, env vars, or behavior changes.
+1. **Python lint:** `ruff check backend`
+2. **Frontend:** `cd frontend && npm run typecheck && npm run lint && npm test && npm run build`
+3. **Backend:** `pytest -q`
+4. **Package:** `python -m build --sdist --wheel && python -m twine check dist/*`
+5. **Playwright E2E (if UI or cluster behavior changed):** `cd frontend && npm run test:e2e`
+6. **Visual QA:** Check changed screens in both **Dark** and **Light** themes at `1440×900`.
+7. **Docs:** Update `README.md`, `docs/installation.md`, or `docs/usage.md` for any new flags, env vars, or behavior changes.
 
 ## Opening a Pull Request
 
 ```bash
-git checkout -b feat/my-change
-# make changes & run verification above
+# make changes and run the relevant verification above
+git switch -c feat/my-change
 git push -u origin feat/my-change
-gh pr create
+gh pr create --fill
 ```

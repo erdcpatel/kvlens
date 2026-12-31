@@ -1,11 +1,14 @@
+import sqlite3
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from redis.exceptions import RedisError
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app import __version__
@@ -76,10 +79,6 @@ class LoggingMiddleware(BaseHTTPMiddleware):
 app.add_middleware(LoggingMiddleware)
 
 # Global Exception Handlers
-import sqlite3
-from fastapi.responses import JSONResponse
-from redis.exceptions import RedisError
-
 @app.exception_handler(RedisError)
 async def redis_error_handler(request: Request, exc: RedisError):
     logger.error(f"Redis error on {request.method} {request.url.path}: {exc}", exc_info=True)

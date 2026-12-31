@@ -1,0 +1,37 @@
+name: Bug Report
+description: Report a reproducible bug in KVLens
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: KVLens version
+      placeholder: "e.g. 0.2.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: topology
+    attributes:
+      label: Redis topology
+      options:
+        - Standalone
+        - Redis Cluster
+        - Sentinel
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Connect to ...
+        2. Open ...
+        3. Click ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual behavior
+    validations:
+      required: true

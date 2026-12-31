@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability (Private)
+    url: https://github.com/erdcpatel/kvlens/security/advisories/new
+    about: Please report security issues privately here instead of opening a public issue.
+  - name: Documentation
+    url: https://github.com/erdcpatel/kvlens/blob/main/docs/usage.md
+    about: Check CLI flags, environment variables, and feature guides.

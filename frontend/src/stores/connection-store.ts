@@ -4,6 +4,7 @@ import { subscribeWithSelector } from 'zustand/middleware';
 import { ApiError, apiClient, isAbortOrStaleError } from '@/lib/api-client';
 import type { components } from '@/lib/api-types';
 import { switchActiveConnection } from '@/lib/connection-lifecycle';
+import { useUiStore } from '@/stores/ui-store';
 
 export type ConnectionOut = components['schemas']['ConnectionOut'];
 export type ConnectionCreate = components['schemas']['ConnectionCreate'];
@@ -206,6 +207,9 @@ export const useConnectionStore = create<ConnectionStoreState>()(
 
         // Rule 6 + Invariant 3: tear down prior connection controllers/sockets before flipping activeConnectionId
         switchActiveConnection(connId);
+        if (get().activeConnectionId !== connId) {
+          useUiStore.getState().setActiveDetailKey(null);
+        }
         set({
           activeConnectionId: connId,
           status: res.status ?? null,
@@ -235,6 +239,7 @@ export const useConnectionStore = create<ConnectionStoreState>()(
 
       // Immediately abort in-flight requests and close sockets for the previous connection
       switchActiveConnection(connId);
+      useUiStore.getState().setActiveDetailKey(null);
       set({ activeConnectionId: connId, connectingId: connId });
 
       try {
@@ -267,6 +272,9 @@ export const useConnectionStore = create<ConnectionStoreState>()(
         );
         const nextId = res.selected_id ?? null;
         switchActiveConnection(nextId);
+        if (get().activeConnectionId !== nextId) {
+          useUiStore.getState().setActiveDetailKey(null);
+        }
         set({
           activeConnectionId: nextId,
           status: nextId ? (res.status ?? null) : null,
@@ -324,6 +332,7 @@ export const useConnectionStore = create<ConnectionStoreState>()(
         });
         if (get().activeConnectionId === connId) {
           switchActiveConnection(null);
+          useUiStore.getState().setActiveDetailKey(null);
           set({ activeConnectionId: null, status: null });
         }
         toast.success('Connection deleted');

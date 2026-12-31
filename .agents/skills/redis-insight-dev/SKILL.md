@@ -238,7 +238,22 @@ Redis Pub/Sub Studio provides real-time event streaming and message inspection:
 
 ---
 
-## 10. Mandatory Pre-Commit & Pre-Push Checklist
+## 10. Production Release & Multi-Cluster QA Standards (Mandatory)
+
+This package is live on PyPI (`kvlens`). Apply these checks proactively on every UI/UX or state-management change without waiting to be reminded:
+
+1. **Cluster-Switch Overlay Hygiene**:
+   - Any open key inspector (`activeDetailKey`), dialog, or sheet tied to cluster data **must close or reset synchronously** inside `connection-store.ts` before `activeConnectionId` flips — never rely solely on a React `useEffect` that can fire a stale `GET /api/keys/detail` against the new cluster.
+2. **Active vs. Connected Cluster Clarity**:
+   - With multiple simultaneous connections (e.g., 5+ active clusters), visually separate the single **ACTIVE** target cluster (strong border, `ACTIVE` badge with pulsing dot, pinned sidebar banner that stays visible even during search/filtering, and cluster name visible on `1280px–1440px` viewports in `TopNavbar.tsx`) from background **LIVE** connected clusters.
+3. **Toolbar Visual Hierarchy**:
+   - Group toolbar controls with subtle vertical dividers (`View Mode | Telemetry & Fetch | Polling | Tools`). Keep read-only status metrics (`Loaded X / Y keys`) borderless/calm rather than button-styled, distinguish active toggles with tinted accents, and soften disabled buttons so they never outweigh active actions.
+4. **Full Visual + Live Verification Before Push**:
+   - Never rely solely on unit tests or build success. Capture and inspect **both Dark and Light** screenshots at `1440×900` across the changed screens, verify interactive states (cluster switch with inspector open, JSON Tree/Pretty/Raw, fullscreen expand/collapse, in-value search), and confirm zero console/network errors before raising a PR.
+
+---
+
+## 11. Mandatory Pre-Commit & Pre-Push Checklist
 
 Before committing or pushing any code, verify and complete this checklist:
 
@@ -246,20 +261,21 @@ Before committing or pushing any code, verify and complete this checklist:
 - [ ] 1. Frontend Checks & Build: `cd frontend && npm run typecheck && npm run lint && npm test && npm run build` (0 errors; `frontend/dist/` is gitignored).
 - [ ] 2. Backend Pytest: `pytest -q` (135+ tests passed).
 - [ ] 3. Playwright E2E: `cd frontend && npm run test:e2e` (all standalone + cluster specs passed).
-- [ ] 4. Documentation & Skills Synchronization:
+- [ ] 4. Dual-Theme & Multi-Cluster Visual QA: Verify changed screens in Dark & Light modes at `1440×900`, including switching between multiple live clusters with overlays open.
+- [ ] 5. Documentation & Skills Synchronization:
       - `AGENTS.md` updated with any new architecture rules, flags, or modules.
       - `.agents/skills/redis-insight-dev/SKILL.md` updated with new runbooks or APIs.
       - `docs/UI_UX_GUIDELINES.md` updated with new UI components, styles, or patterns.
       - `README.md` updated with new features, flags, or configs.
       - `docs/LOCAL_TESTING.md` updated with any test changes.
-- [ ] 5. Git Branch Protection:
+- [ ] 6. Git Branch Protection:
       - Active branch is NOT `main` (`git branch --show-current`).
       - Push to feature branch and open PR via `gh pr create`.
 ```
 
 ---
 
-## 10. Git Workflow & PR-Only Invariants
+## 12. Git Workflow & PR-Only Invariants
 
 1. **Zero Direct Pushes to `main`**:
    - `main` is protected on GitHub (`enforce_admins: true`, PR required, deletions and force pushes disabled).

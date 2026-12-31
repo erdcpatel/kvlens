@@ -175,7 +175,10 @@ export function TopNavbar() {
                 )}
                 aria-hidden="true"
               />
-              <span className="hidden max-w-40 truncate font-semibold text-foreground 2xl:inline">
+              <span
+                className="max-w-36 truncate font-semibold text-foreground 2xl:max-w-44"
+                title={status?.connection_name ?? activeConn?.name ?? ''}
+              >
                 {status?.connection_name ?? activeConn?.name}
               </span>
             </span>

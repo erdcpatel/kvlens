@@ -28,14 +28,30 @@ import { useUiStore } from '@/stores/ui-store';
 import { AUTO_REFRESH_INTERVALS, type TtlFilter, useKeysStore } from './keys-store';
 
 const TYPE_PILLS = [
-  { id: 'all', label: 'All' },
-  { id: 'string', label: 'STR' },
-  { id: 'hash', label: 'HASH' },
-  { id: 'list', label: 'LIST' },
-  { id: 'set', label: 'SET' },
-  { id: 'zset', label: 'ZSET' },
-  { id: 'stream', label: 'STREAM' },
-  { id: 'ReJSON-RL', label: 'JSON' },
+  { id: 'all', label: 'All', activeClass: 'bg-primary/20 text-primary' },
+  {
+    id: 'string',
+    label: 'STR',
+    activeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+  },
+  { id: 'hash', label: 'HASH', activeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' },
+  { id: 'list', label: 'LIST', activeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
+  {
+    id: 'set',
+    label: 'SET',
+    activeClass: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+  },
+  { id: 'zset', label: 'ZSET', activeClass: 'bg-pink-500/15 text-pink-700 dark:text-pink-300' },
+  {
+    id: 'stream',
+    label: 'STREAM',
+    activeClass: 'bg-orange-500/15 text-orange-700 dark:text-orange-300',
+  },
+  {
+    id: 'ReJSON-RL',
+    label: 'JSON',
+    activeClass: 'bg-teal-500/15 text-teal-700 dark:text-teal-300',
+  },
 ];
 
 export interface KeysToolbarProps {
@@ -175,7 +191,7 @@ export function KeysToolbar({
                 className={cn(
                   'rounded px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer',
                   typeFilter === pill.id
-                    ? 'bg-primary/20 text-primary'
+                    ? pill.activeClass
                     : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}
                 data-testid={`type-pill-${pill.id}`}
@@ -297,48 +313,71 @@ export function KeysToolbar({
         </DropdownMenu>
       </div>
 
-      {/* Row 3: View Mode + Key Loading, Telemetry & Tool Controls (all 1-click visible) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 px-4 py-1.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {/* View Mode Segmented Control */}
-          <div className="flex shrink-0 items-center rounded-md border border-border bg-background/60 p-0.5">
-            <Button
+      {/* Row 3: View Mode | Telemetry & Loading | Polling | Secondary Tools */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 bg-background/25 px-4 py-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Group 1: View Mode Segmented Control */}
+          <div className="flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-background p-0.5">
+            <button
               type="button"
-              variant={viewMode === 'table' ? 'secondary' : 'ghost'}
-              size="sm"
-              className="h-7 gap-1 px-2 text-xs font-medium"
               onClick={() => setViewMode('table')}
+              className={cn(
+                'inline-flex h-6.5 items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors cursor-pointer',
+                viewMode === 'table'
+                  ? 'border border-primary/40 bg-primary/20 text-primary shadow-xs'
+                  : 'border border-transparent text-muted-foreground hover:bg-muted hover:text-foreground',
+              )}
               data-testid="view-mode-table"
             >
               <Table2 className="size-3.5" />
               <span>Table</span>
-            </Button>
-            <Button
+            </button>
+            <button
               type="button"
-              variant={viewMode === 'tree' ? 'secondary' : 'ghost'}
-              size="sm"
-              className="h-7 gap-1 px-2 text-xs font-medium"
               onClick={() => setViewMode('tree')}
+              className={cn(
+                'inline-flex h-6.5 items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors cursor-pointer',
+                viewMode === 'tree'
+                  ? 'border border-primary/40 bg-primary/20 text-primary shadow-xs'
+                  : 'border border-transparent text-muted-foreground hover:bg-muted hover:text-foreground',
+              )}
               data-testid="view-mode-tree"
             >
               <FolderTree className="size-3.5" />
               <span>Tree</span>
-            </Button>
+            </button>
           </div>
 
+          <span className="hidden h-4 w-px bg-border sm:inline-block" aria-hidden="true" />
+
+          {/* Group 2: Calm Read-Only Telemetry & Fetch Controls */}
           <span
-            className="rounded border border-border bg-background/60 px-2 py-1 font-mono text-xs tabular-nums text-foreground"
+            className="inline-flex items-center gap-1.5 px-1 font-mono text-xs tabular-nums text-muted-foreground"
             data-testid="keys-loaded-telemetry"
           >
-            Loaded <strong>{formatNumber(keysCount)}</strong>
-            {totalEstimate !== null ? ` / ${formatNumber(totalEstimate)}` : ''} keys
+            <span
+              className={cn(
+                'size-1.5 rounded-full',
+                scanning ? 'bg-sky-400 animate-pulse' : hasMore ? 'bg-amber-400' : 'bg-emerald-500',
+              )}
+              aria-hidden="true"
+            />
+            <span>Loaded</span>
+            <strong className="font-semibold text-foreground">{formatNumber(keysCount)}</strong>
+            {totalEstimate !== null ? (
+              <>
+                <span className="text-muted-foreground/60">/</span>
+                <span className="text-foreground/85">{formatNumber(totalEstimate)}</span>
+              </>
+            ) : null}
+            <span>keys</span>
           </span>
 
           <select
             aria-label="SCAN batch size"
             value={batchSize}
             onChange={(e) => setBatchSize(Number(e.target.value))}
-            className="h-8 rounded-md border border-input bg-background px-2 font-mono text-xs text-foreground"
+            className="h-7.5 rounded-md border border-border bg-background/70 px-2 font-mono text-xs text-muted-foreground hover:text-foreground focus:text-foreground"
             data-testid="batch-size-select"
             title="Keys to fetch per SCAN batch"
           >
@@ -353,7 +392,7 @@ export function KeysToolbar({
             type="button"
             variant="outline"
             size="sm"
-            className="h-8 gap-1.5 px-2.5 text-xs"
+            className="h-7.5 gap-1.5 px-2.5 text-xs disabled:bg-transparent disabled:text-muted-foreground/50 disabled:opacity-60"
             disabled={!hasMore || scanning || memoryLimitHit}
             onClick={() => void loadMore()}
             data-testid="load-more-keys-btn"
@@ -366,7 +405,7 @@ export function KeysToolbar({
             type="button"
             variant="outline"
             size="sm"
-            className="h-8 gap-1.5 px-2.5 text-xs"
+            className="h-7.5 gap-1.5 px-2.5 text-xs text-foreground/90 hover:text-foreground"
             disabled={scanning}
             onClick={() => void resetAndScan()}
             data-testid="refresh-keys-btn"
@@ -375,22 +414,39 @@ export function KeysToolbar({
             <span>Refresh</span>
           </Button>
 
+          <span className="hidden h-4 w-px bg-border sm:inline-block" aria-hidden="true" />
+
+          {/* Group 3: Auto-Refresh Polling */}
           <div className="flex items-center">
-            <Button
+            <button
               type="button"
-              variant={autoRefresh ? 'secondary' : 'outline'}
-              size="sm"
-              className="h-8 rounded-r-none border-r-0 px-2.5 text-xs"
               onClick={() => setAutoRefresh(!autoRefresh)}
+              className={cn(
+                'inline-flex h-7.5 items-center gap-1.5 rounded-l-md border border-r-0 px-2.5 text-xs font-medium transition-colors cursor-pointer',
+                autoRefresh
+                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                  : 'border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground',
+              )}
               data-testid="auto-refresh-btn"
             >
-              Auto {autoRefresh ? 'On' : 'Off'}
-            </Button>
+              <span
+                className={cn(
+                  'size-1.5 rounded-full',
+                  autoRefresh ? 'bg-emerald-500 animate-pulse' : 'bg-muted-foreground/40',
+                )}
+              />
+              <span>Auto {autoRefresh ? 'On' : 'Off'}</span>
+            </button>
             <select
               aria-label="Auto refresh interval"
               value={autoRefreshIntervalSec}
               onChange={(e) => setAutoRefreshIntervalSec(Number(e.target.value))}
-              className="h-8 rounded-r-md border border-input bg-background px-1.5 font-mono text-xs text-foreground"
+              className={cn(
+                'h-7.5 rounded-r-md border bg-background/70 px-1.5 font-mono text-xs',
+                autoRefresh
+                  ? 'border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+                  : 'border-border text-muted-foreground hover:text-foreground',
+              )}
               data-testid="auto-refresh-interval-select"
             >
               {AUTO_REFRESH_INTERVALS.map((sec) => (
@@ -402,12 +458,13 @@ export function KeysToolbar({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        {/* Group 4: Quieter Secondary Tools + Destructive Bulk Delete */}
+        <div className="flex flex-wrap items-center gap-1">
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
-            className="h-8 gap-1.5 px-2.5 text-xs"
+            className="h-7.5 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground"
             onClick={onOpenNamespaces}
             data-testid="open-namespaces-btn"
           >
@@ -417,9 +474,9 @@ export function KeysToolbar({
 
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
-            className="h-8 gap-1.5 px-2.5 text-xs"
+            className="h-7.5 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground"
             onClick={onOpenExport}
             data-testid="open-export-btn"
           >
@@ -427,11 +484,13 @@ export function KeysToolbar({
             <span>Export</span>
           </Button>
 
+          <span className="mx-0.5 hidden h-4 w-px bg-border sm:inline-block" aria-hidden="true" />
+
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="h-8 gap-1.5 border-red-500/30 px-2.5 text-xs text-red-700 hover:border-red-500/50 hover:bg-red-500/10 hover:text-red-800 dark:text-red-300 dark:hover:text-red-200"
+            className="h-7.5 gap-1.5 border-red-500/30 bg-red-500/5 px-2.5 text-xs text-red-700 hover:border-red-500/50 hover:bg-red-500/15 hover:text-red-800 dark:text-red-300 dark:hover:text-red-200 disabled:border-border disabled:bg-transparent disabled:text-muted-foreground/50"
             disabled={isReadOnly}
             onClick={onOpenBulkDelete}
             data-testid="open-bulk-delete-btn"

@@ -36,6 +36,7 @@ export function KeysTable({ visibleKeys }: KeysTableProps) {
   const selectedKeys = useKeysStore((s) => s.selectedKeys);
   const sortBy = useKeysStore((s) => s.sortBy);
   const sortDir = useKeysStore((s) => s.sortDir);
+  const delimiters = useKeysStore((s) => s.delimiters);
   const toggleSort = useKeysStore((s) => s.toggleSort);
   const toggleSelectKey = useKeysStore((s) => s.toggleSelectKey);
   const selectAllVisible = useKeysStore((s) => s.selectAllVisible);
@@ -65,6 +66,25 @@ export function KeysTable({ visibleKeys }: KeysTableProps) {
     virtualItems.length > 0
       ? rowVirtualizer.getTotalSize() - virtualItems[virtualItems.length - 1].end
       : 0;
+
+  const sortedDelimiters = [...delimiters].sort((a, b) => b.length - a.length);
+  const splitKeyPrefix = (name: string): { prefix: string; leaf: string } => {
+    let bestIdx = -1;
+    let bestLen = 0;
+    for (const d of sortedDelimiters) {
+      if (!d) continue;
+      const idx = name.lastIndexOf(d);
+      if (idx >= 0 && idx + d.length < name.length) {
+        if (idx > bestIdx || (idx === bestIdx && d.length > bestLen)) {
+          bestIdx = idx;
+          bestLen = d.length;
+        }
+      }
+    }
+    if (bestIdx < 0) return { prefix: '', leaf: name };
+    const cut = bestIdx + bestLen;
+    return { prefix: name.slice(0, cut), leaf: name.slice(cut) };
+  };
 
   const renderSortIcon = (field: SortField) => {
     if (sortBy !== field) return null;
@@ -233,9 +253,17 @@ export function KeysTable({ visibleKeys }: KeysTableProps) {
                     </td>
                     <td className="max-w-0 px-3">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate font-mono text-[13px] text-foreground">
-                          {item.name}
-                        </span>
+                        {(() => {
+                          const { prefix, leaf } = splitKeyPrefix(item.name);
+                          return (
+                            <span className="truncate font-mono text-[13px]" title={item.name}>
+                              {prefix ? (
+                                <span className="text-muted-foreground">{prefix}</span>
+                              ) : null}
+                              <span className="font-medium text-foreground">{leaf}</span>
+                            </span>
+                          );
+                        })()}
                       </div>
                     </td>
                     <td className="w-28 px-3">

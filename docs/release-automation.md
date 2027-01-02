@@ -74,6 +74,10 @@ enabling the proposal workflow. The app must never be a ruleset bypass actor.
    and the two permissions above. It creates a version branch and PR, but never
    merges, approves, tags, or publishes. The token is revoked at job end.
 
+After merging the workflow, run `Weekly release proposal` on `main` with
+`verify_app` selected to verify app authentication and token scope without
+creating a branch or PR. This verification does not publish a package.
+
 Do not enable the combined Actions setting that allows workflows to create or
 approve PRs. The app's write permissions can also permit merges if its
 credentials are misused. The current ruleset does **not** enforce owner approval

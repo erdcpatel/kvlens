@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "0 9 * * 1"
   workflow_dispatch:
+    inputs:
+      verify_app:
+        description: Verify app authentication without creating a PR
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,7 +21,7 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.verify_app
     outputs:
       current: ${{ steps.plan.outputs.current }}
       version: ${{ steps.plan.outputs.version }}
@@ -64,3 +69,23 @@ jobs:
           PROPOSED_VERSION: ${{ needs.plan.outputs.version }}
           BASELINE_SHA: ${{ needs.plan.outputs.baseline }}
         run: python scripts/release_pilot.py create-proposal
+
+  verify_app:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.verify_app
+    runs-on: ubuntu-latest
+    environment: release-proposals
+    steps:
+      - name: Create restricted release app token
+        id: app
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Verify repository scope
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          repositories="$(gh api installation/repositories --jq '.repositories | map(.full_name) | join(",")')"
+          test "$repositories" = "$GITHUB_REPOSITORY"

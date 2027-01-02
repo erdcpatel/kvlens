@@ -99,7 +99,7 @@ test.describe('Phase QA-2: Live 6-Node Redis Cluster, Cluster Popups, Switching 
 
     // DB field must be disabled for Redis Cluster
     await expect(page.locator('#conn-db')).toBeDisabled();
-    await expect(page.locator('#conn-cluster-nodes')).toBeVisible();
+    await expect(page.locator('#conn-seed-add')).toBeVisible();
 
     // Live Auto-Discover Nodes
     await page.getByRole('button', { name: /Discover Cluster Nodes/i }).click();
@@ -160,7 +160,6 @@ test.describe('Phase QA-2: Live 6-Node Redis Cluster, Cluster Popups, Switching 
     await expect(page.getByTestId('key-inspector-sheet')).toContainText(/127\.0\.0\.1:700\d/);
 
     // 3. Bulk Delete Popup — Verify Cluster Per-Node Breakdown & Cross-Slot-Safe UNLINK
-    await page.getByTestId('keys-more-menu').click();
     await page.getByTestId('open-bulk-delete-btn').click();
     await expect(page.getByTestId('bulk-delete-dialog')).toBeVisible();
 

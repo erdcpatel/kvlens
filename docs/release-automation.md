@@ -1,9 +1,7 @@
 # Dependency and release pilot
 
-The workflow changes are inactive until merged to `main`. The existing live
-`release.yml` workflow was manually disabled as an immediate safeguard. Do not
-re-enable it until the changes are merged and the requirements below are met.
-Automatic Dependabot merging is not enabled by these changes.
+Workflow changes take effect after merging to `main`. Automatic Dependabot
+merging is not enabled.
 
 ## Dependencies and security
 
@@ -32,7 +30,7 @@ the package metadata.
 
 ## Weekly proposal
 
-At **09:00 UTC every Monday**, `Weekly release proposal` compares package paths
+At **09:00 IST (03:30 UTC) every Sunday**, `Weekly release proposal` compares package paths
 on `main` against the commit that introduced the current PyPI version. If
 changes exist and no automated release PR is already open, it proposes an
 unused patch version in a PR updating all three version declarations. The

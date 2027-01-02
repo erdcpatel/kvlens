@@ -240,6 +240,9 @@ Redis Pub/Sub Studio provides real-time event streaming and message inspection:
 
 ## 10. Production Release & Multi-Cluster QA Standards (Mandatory)
 
+For the release approval, candidate provenance, and dependency automation
+runbook, see `docs/release-automation.md`.
+
 This package is live on PyPI (`kvlens`). Apply these checks proactively on every UI/UX or state-management change without waiting to be reminded:
 
 1. **Cluster-Switch Overlay Hygiene**:

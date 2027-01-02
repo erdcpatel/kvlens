@@ -213,6 +213,10 @@ Every AI agent and human engineer **MUST** review and complete this checklist be
 
 ## 6. Git Workflow & PR-Only Invariants (Never Push to `main`)
 
+For package releases and dependency automation, follow `docs/release-automation.md`.
+Do not publish without explicit owner approval or promote artifacts other than the
+verified TestPyPI candidate.
+
 1. **Direct Pushes to `main` are Strictly Forbidden**:
    - Never run `git push origin main` or commit directly to `main`.
    - GitHub branch protection is enforced on `main` (`enforce_admins: true`, PR review required, deletions and force-pushes blocked).

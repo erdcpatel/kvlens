@@ -1,0 +1,66 @@
+name: Weekly release proposal
+
+on:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: kvlens-weekly-release-proposal
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    outputs:
+      current: ${{ steps.plan.outputs.current }}
+      version: ${{ steps.plan.outputs.version }}
+      baseline: ${{ steps.plan.outputs.baseline }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Check for unreleased package changes
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/release_pilot.py proposal-plan
+
+  propose:
+    needs: plan
+    if: needs.plan.outputs.version != ''
+    runs-on: ubuntu-latest
+    environment: release-proposals
+    steps:
+      - name: Create restricted release app token
+        id: app
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Create versioned release PR
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          CURRENT_VERSION: ${{ needs.plan.outputs.current }}
+          PROPOSED_VERSION: ${{ needs.plan.outputs.version }}
+          BASELINE_SHA: ${{ needs.plan.outputs.baseline }}
+        run: python scripts/release_pilot.py create-proposal
